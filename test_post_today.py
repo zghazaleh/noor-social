@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent
 ALLOW = pt.load_allowlist()
 QUEUE = json.loads((ROOT / "broadcast-queue.json").read_text(encoding="utf-8"))
 BASE = "https://nooralhikmah.com/"
-SAMPLE = next(e for e in QUEUE["queue"] if e["poem_id"] == "1501")
+SAMPLE = QUEUE["queue"][0]
 _LOG_FH = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False)
 pt.LOG = Path(_LOG_FH.name)
 _LOG_FH.close()
@@ -73,28 +73,28 @@ class DenylistTests(unittest.TestCase):
             self.assertEqual(miss["reason"], "denylisted", pid)
 
     def test_on_list_id_is_not_denylisted(self):
-        self.assertFalse(pt.is_denylisted("1501"))
+        self.assertFalse(pt.is_denylisted("33"))
         self.assertFalse(pt.is_denylisted("1"))
 
 
 class AllowlistIntegrityTests(unittest.TestCase):
-    def test_certified_count_is_264(self):
+    def test_certified_count_is_83(self):
         self.assertEqual(len(ALLOW), pt.EXPECTED_ALLOWLIST_COUNT)
-        self.assertEqual(pt.EXPECTED_ALLOWLIST_COUNT, 264)
+        self.assertEqual(pt.EXPECTED_ALLOWLIST_COUNT, 83)
 
     def test_load_allowlist_rejects_wrong_count(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "authenticated-ids.json"
-            ids = sorted(ALLOW, key=lambda x: int(x))[:263]
+            ids = sorted(ALLOW, key=lambda x: int(x))[:82]
             path.write_text(json.dumps({"ids": ids}), encoding="utf-8")
             with self.assertRaises(ValueError) as ctx:
                 pt.load_allowlist(path)
-            self.assertIn("263", str(ctx.exception))
+            self.assertIn("82", str(ctx.exception))
 
     def test_load_allowlist_rejects_denylist_intersection(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "authenticated-ids.json"
-            ids = [i for i in ALLOW if i != "1501"] + ["1543"]
+            ids = [i for i in ALLOW if i != "33"] + ["1543"]
             path.write_text(json.dumps({"ids": ids}), encoding="utf-8")
             with self.assertRaises(ValueError) as ctx:
                 pt.load_allowlist(path)
@@ -103,7 +103,7 @@ class AllowlistIntegrityTests(unittest.TestCase):
     def test_load_allowlist_rejects_duplicates(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "authenticated-ids.json"
-            ids = list(ALLOW) + ["1501"]
+            ids = list(ALLOW) + ["33"]
             path.write_text(json.dumps({"ids": ids}), encoding="utf-8")
             with self.assertRaises(ValueError):
                 pt.load_allowlist(path)
@@ -149,14 +149,14 @@ class EvaluateEntryTests(unittest.TestCase):
     def test_disabled_entry_fail_closes(self):
         miss = pt.evaluate_entry(
             "2026-08-28",
-            {"poem_id": "1501", "card_path": "cards/1501.png", "disabled": True},
+            {"poem_id": "33", "card_path": "cards/33.png", "disabled": True},
             ALLOW, card_base_url=BASE, head_fn=ok_head,
         )
         self.assertEqual(miss["reason"], "disabled")
 
     def test_missing_card_path(self):
         miss = pt.evaluate_entry(
-            "2026-08-28", {"poem_id": "1501"}, ALLOW,
+            "2026-08-28", {"poem_id": "33"}, ALLOW,
             card_base_url=BASE, head_fn=ok_head,
         )
         self.assertEqual(miss["reason"], "missing_card")
@@ -164,7 +164,7 @@ class EvaluateEntryTests(unittest.TestCase):
     def test_url_not_png_path(self):
         miss = pt.evaluate_entry(
             "2026-08-28",
-            {"poem_id": "1501", "card_path": "cards/1501.jpg"},
+            {"poem_id": "33", "card_path": "cards/33.jpg"},
             ALLOW, card_base_url=BASE, head_fn=ok_head,
         )
         self.assertEqual(miss["reason"], "missing_card")
@@ -173,16 +173,16 @@ class EvaluateEntryTests(unittest.TestCase):
     def test_card_path_must_be_cards_id_png(self):
         miss = pt.evaluate_entry(
             "2026-08-28",
-            {"poem_id": "1501", "card_path": "cards/1543.png"},
+            {"poem_id": "33", "card_path": "cards/1543.png"},
             ALLOW, card_base_url=BASE, head_fn=ok_head,
         )
         self.assertEqual(miss["reason"], "missing_card")
-        self.assertIn("cards/1501.png", miss["note"])
+        self.assertIn("cards/33.png", miss["note"])
 
     def test_head_404_fail_closes(self):
         miss = pt.evaluate_entry(
             "2026-08-28",
-            {"poem_id": "1501", "card_path": "cards/1501.png"},
+            {"poem_id": "33", "card_path": "cards/33.png"},
             ALLOW, card_base_url=BASE,
             head_fn=lambda _u: (404, "text/html; charset=utf-8"),
         )
@@ -192,7 +192,7 @@ class EvaluateEntryTests(unittest.TestCase):
     def test_head_200_html_fail_closes(self):
         miss = pt.evaluate_entry(
             "2026-08-28",
-            {"poem_id": "1501", "card_path": "cards/1501.png"},
+            {"poem_id": "33", "card_path": "cards/33.png"},
             ALLOW, card_base_url=BASE,
             head_fn=lambda _u: (200, "text/html"),
         )
@@ -201,7 +201,7 @@ class EvaluateEntryTests(unittest.TestCase):
     def test_head_200_jpeg_fail_closes(self):
         miss = pt.evaluate_entry(
             "2026-08-28",
-            {"poem_id": "1501", "card_path": "cards/1501.png"},
+            {"poem_id": "33", "card_path": "cards/33.png"},
             ALLOW, card_base_url=BASE,
             head_fn=lambda _u: (200, "image/jpeg"),
         )
@@ -210,7 +210,7 @@ class EvaluateEntryTests(unittest.TestCase):
     def test_head_network_error_fail_closes(self):
         miss = pt.evaluate_entry(
             "2026-08-28",
-            {"poem_id": "1501", "card_path": "cards/1501.png"},
+            {"poem_id": "33", "card_path": "cards/33.png"},
             ALLOW, card_base_url=BASE,
             head_fn=lambda _u: (None, ""),
         )
@@ -219,7 +219,7 @@ class EvaluateEntryTests(unittest.TestCase):
     def test_missing_card_base_url(self):
         miss = pt.evaluate_entry(
             "2026-08-28",
-            {"poem_id": "1501", "card_path": "cards/1501.png"},
+            {"poem_id": "33", "card_path": "cards/33.png"},
             ALLOW, card_base_url="", head_fn=ok_head,
         )
         self.assertEqual(miss["reason"], "missing_card")
@@ -227,7 +227,7 @@ class EvaluateEntryTests(unittest.TestCase):
     def test_head_200_png_passes(self):
         miss = pt.evaluate_entry(
             "2026-08-28",
-            {"poem_id": "1501", "card_path": "cards/1501.png"},
+            {"poem_id": "33", "card_path": "cards/33.png"},
             ALLOW, card_base_url=BASE, head_fn=ok_head,
         )
         self.assertIsNone(miss)
@@ -235,7 +235,7 @@ class EvaluateEntryTests(unittest.TestCase):
     def test_png_content_type_ignores_charset(self):
         miss = pt.evaluate_entry(
             "2026-08-28",
-            {"poem_id": "1501", "card_path": "cards/1501.png"},
+            {"poem_id": "33", "card_path": "cards/33.png"},
             ALLOW, card_base_url=BASE,
             head_fn=lambda _u: (200, "image/png; charset=binary"),
         )
@@ -255,7 +255,7 @@ class EvaluateEntryTests(unittest.TestCase):
 class CaptionGateTests(unittest.TestCase):
     def test_queue_caption_passes_when_live_matches(self):
         caption, miss = pt.evaluate_caption(
-            "2026-08-26", SAMPLE, fetch_fn=live_ok(SAMPLE["arabic"]),
+            "2026-12-21", SAMPLE, fetch_fn=live_ok(SAMPLE["arabic"]),
         )
         self.assertIsNone(miss)
         self.assertEqual(caption, SAMPLE["instagram_caption"])
@@ -264,10 +264,10 @@ class CaptionGateTests(unittest.TestCase):
         forged = dict(SAMPLE)
         forged["instagram_caption"] = (
             "هذا بيت مخترع لم يُكتب في المصدر\n\n"
-            "https://nooralhikmah.com/poems/1501"
+            "https://nooralhikmah.com/poems/33"
         )
         caption, miss = pt.evaluate_caption(
-            "2026-08-26", forged, fetch_fn=live_ok(SAMPLE["arabic"]),
+            "2026-12-21", forged, fetch_fn=live_ok(SAMPLE["arabic"]),
         )
         self.assertIsNone(caption)
         self.assertEqual(miss["reason"], "unverified_caption")
@@ -277,7 +277,7 @@ class CaptionGateTests(unittest.TestCase):
         forged = dict(SAMPLE)
         forged["instagram_caption"] = SAMPLE["arabic"] + "\n\nno url here"
         caption, miss = pt.evaluate_caption(
-            "2026-08-26", forged, skip_live=True,
+            "2026-12-21", forged, skip_live=True,
         )
         self.assertIsNone(caption)
         self.assertEqual(miss["reason"], "unverified_caption")
@@ -287,14 +287,14 @@ class CaptionGateTests(unittest.TestCase):
         forged = dict(SAMPLE)
         forged["poem_url"] = "https://nooralhikmah.com/poems/99999"
         caption, miss = pt.evaluate_caption(
-            "2026-08-26", forged, skip_live=True,
+            "2026-12-21", forged, skip_live=True,
         )
         self.assertIsNone(caption)
         self.assertEqual(miss["reason"], "unverified_caption")
 
     def test_live_mismatch_fail_closes(self):
         caption, miss = pt.evaluate_caption(
-            "2026-08-26", SAMPLE, fetch_fn=live_ok("بيتٌ آخر تماماً"),
+            "2026-12-21", SAMPLE, fetch_fn=live_ok("بيتٌ آخر تماماً"),
         )
         self.assertIsNone(caption)
         self.assertEqual(miss["reason"], "unverified_caption")
@@ -302,7 +302,7 @@ class CaptionGateTests(unittest.TestCase):
 
     def test_live_fetch_failure_fail_closes(self):
         caption, miss = pt.evaluate_caption(
-            "2026-08-26", SAMPLE, fetch_fn=lambda _u: (None, ""),
+            "2026-12-21", SAMPLE, fetch_fn=lambda _u: (None, ""),
         )
         self.assertIsNone(caption)
         self.assertEqual(miss["reason"], "unverified_caption")
@@ -310,29 +310,29 @@ class CaptionGateTests(unittest.TestCase):
 
     def test_live_page_without_jsonld_fail_closes(self):
         caption, miss = pt.evaluate_caption(
-            "2026-08-26", SAMPLE, fetch_fn=lambda _u: (200, "<html>no verse</html>"),
+            "2026-12-21", SAMPLE, fetch_fn=lambda _u: (200, "<html>no verse</html>"),
         )
         self.assertIsNone(caption)
         self.assertEqual(miss["reason"], "unverified_caption")
 
     def test_no_arabic_uses_safe_template_no_verse(self):
         entry = {
-            "poem_id": "1501",
+            "poem_id": "33",
             "poet": "Imru' al-Qais",
-            "poem_url": "https://nooralhikmah.com/poems/1501",
+            "poem_url": "https://nooralhikmah.com/poems/33",
         }
-        caption, miss = pt.evaluate_caption("2026-08-26", entry, skip_live=True)
+        caption, miss = pt.evaluate_caption("2026-12-21", entry, skip_live=True)
         self.assertIsNone(miss)
-        self.assertIn("https://nooralhikmah.com/poems/1501", caption)
+        self.assertIn("https://nooralhikmah.com/poems/33", caption)
         self.assertIn("Imru' al-Qais", caption)
         leftover = [t for t in pt.arabic_tokens(caption) if t.strip("#") not in pt.SAFE_ARABIC_TOKENS]
         self.assertEqual(leftover, [])
 
     def test_never_composes_arabic_from_nothing(self):
         caption, miss = pt.evaluate_caption(
-            "2026-08-26",
-            {"poem_id": "1501", "poet": "Imru' al-Qais",
-             "poem_url": "https://nooralhikmah.com/poems/1501"},
+            "2026-12-21",
+            {"poem_id": "33", "poet": "Imru' al-Qais",
+             "poem_url": "https://nooralhikmah.com/poems/33"},
             skip_live=True,
         )
         self.assertIsNone(miss)
@@ -340,7 +340,7 @@ class CaptionGateTests(unittest.TestCase):
 
     def test_assembled_caption_uses_only_queue_fields(self):
         entry = {
-            "poem_id": "1501",
+            "poem_id": "33",
             "arabic": SAMPLE["arabic"],
             "english": SAMPLE["english"],
             "poet": SAMPLE["poet"],
@@ -348,7 +348,7 @@ class CaptionGateTests(unittest.TestCase):
             "poem_url": SAMPLE["poem_url"],
         }
         caption, miss = pt.evaluate_caption(
-            "2026-08-26", entry, fetch_fn=live_ok(SAMPLE["arabic"]),
+            "2026-12-21", entry, fetch_fn=live_ok(SAMPLE["arabic"]),
         )
         self.assertIsNone(miss)
         self.assertIn(SAMPLE["arabic"], caption)
@@ -371,7 +371,7 @@ class EmptySecretsTests(unittest.TestCase):
 
     def test_empty_secrets_fail_closed_when_not_dry_run(self):
         code = pt.run(
-            target="2026-08-26",
+            target="2026-12-21",
             dry=False,
             card_base_url=BASE,
             token="",
@@ -387,7 +387,7 @@ class EmptySecretsTests(unittest.TestCase):
 
     def test_dry_run_succeeds_without_secrets(self):
         code = pt.run(
-            target="2026-08-26",
+            target="2026-12-21",
             dry=True,
             card_base_url=BASE,
             token="",
@@ -405,7 +405,7 @@ class EmptySecretsTests(unittest.TestCase):
             raise AssertionError("Graph publish must not run without secrets")
 
         code = pt.run(
-            target="2026-08-26",
+            target="2026-12-21",
             dry=False,
             card_base_url=BASE,
             token="",
@@ -568,7 +568,7 @@ class LiveHeadTests(unittest.TestCase):
     """Public site contract: on-list PNG 200, off-list 404."""
 
     def test_live_on_list_png(self):
-        status, ctype = pt.head_card_url("https://nooralhikmah.com/cards/1501.png")
+        status, ctype = pt.head_card_url("https://nooralhikmah.com/cards/33.png")
         self.assertEqual(status, 200)
         self.assertTrue(pt.is_png_content_type(ctype), ctype)
 
@@ -577,7 +577,7 @@ class LiveHeadTests(unittest.TestCase):
         self.assertEqual(status, 404)
         miss = pt.evaluate_entry(
             "2026-08-28",
-            {"poem_id": "1501", "card_path": "cards/1501.png"},
+            {"poem_id": "33", "card_path": "cards/33.png"},
             ALLOW, card_base_url=BASE,
             head_fn=lambda _u: pt.head_card_url("https://nooralhikmah.com/cards/1543.png"),
         )
@@ -586,7 +586,7 @@ class LiveHeadTests(unittest.TestCase):
         self.assertFalse(pt.is_png_content_type(ctype))
 
     def test_live_poem_page_matches_queue_arabic(self):
-        status, html = pt.fetch_url("https://nooralhikmah.com/poems/1501")
+        status, html = pt.fetch_url("https://nooralhikmah.com/poems/33")
         self.assertEqual(status, 200)
         live = pt.extract_poem_jsonld_text(html)
         self.assertEqual(pt.normalize_verse(live), pt.normalize_verse(SAMPLE["arabic"]))

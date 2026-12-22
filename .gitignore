@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+.noor_x_refresh_token*
+x_refresh_token*

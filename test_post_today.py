@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -675,6 +676,300 @@ class CrossPostTests(unittest.TestCase):
         self.assertIsNotNone(pt.x_creds_from_env({"X_API_KEY": "a", "X_API_SECRET": "b",
                                                   "X_ACCESS_TOKEN": "c", "X_ACCESS_TOKEN_SECRET": "d"}))
 
+
+
+# --- X OAuth 2.0 user context -------------------------------------------------
+import base64 as _b64
+import contextlib
+import importlib.util
+import io
+import stat
+import types
+import urllib.parse as _up
+
+
+class _Resp:
+    def __init__(self, status, payload=None, content=b"", text=None):
+        self.status_code = status
+        self._payload = payload
+        self.content = content
+        self.text = text if text is not None else json.dumps(payload or {})
+
+    def json(self):
+        if self._payload is None:
+            raise ValueError("no json")
+        return self._payload
+
+
+O2_ENV = {"X_CLIENT_ID": "cid-123", "X_CLIENT_SECRET": "csecret-XYZ",
+          "X_REFRESH_TOKEN": "refresh-OLD-abc"}
+SECRETS = ["csecret-XYZ", "refresh-OLD-abc", "refresh-NEW-def", "access-TOK-ghi"]
+
+
+class XOAuth2RefreshTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.out = self.tmp / "x_refresh_token.new"
+
+    def _env(self, **extra):
+        return {**O2_ENV, "X_REFRESH_TOKEN_OUT_FILE": str(self.out), **extra}
+
+    def test_refresh_request_shape_and_rotated_file(self):
+        seen = {}
+
+        def post(url, data=None, headers=None, timeout=None):
+            seen.update(url=url, data=data, headers=headers)
+            return _Resp(200, {"access_token": "access-TOK-ghi", "refresh_token": "refresh-NEW-def",
+                               "token_type": "bearer", "expires_in": 7200})
+
+        creds, err = pt.prepare_x(self._env(), dry=False, post_fn=post)
+        self.assertIsNone(err)
+        self.assertEqual(creds, {"mode": "oauth2", "access_token": "access-TOK-ghi"})
+        self.assertEqual(seen["url"], "https://api.x.com/2/oauth2/token")
+        self.assertEqual(seen["data"], {"grant_type": "refresh_token", "refresh_token": "refresh-OLD-abc"})
+        self.assertEqual(seen["headers"]["Content-Type"], "application/x-www-form-urlencoded")
+        auth = seen["headers"]["Authorization"]
+        self.assertTrue(auth.startswith("Basic "))
+        self.assertEqual(_b64.b64decode(auth[6:]).decode(), "cid-123:csecret-XYZ")
+        self.assertEqual(self.out.read_text(), "refresh-NEW-def")
+        self.assertEqual(stat.S_IMODE(self.out.stat().st_mode), 0o600)
+
+    def test_default_out_file_when_unset(self):
+        default = self.tmp / "default.new"
+        post = lambda *a, **k: _Resp(200, {"access_token": "A", "refresh_token": "refresh-NEW-def"})
+        with mock.patch.object(pt, "DEFAULT_REFRESH_OUT", str(default)):
+            creds, err = pt.prepare_x(dict(O2_ENV), dry=False, post_fn=post)
+        self.assertIsNone(err)
+        self.assertEqual(default.read_text(), "refresh-NEW-def")
+
+    def test_rotated_token_saved_even_if_access_token_missing(self):
+        post = lambda *a, **k: _Resp(200, {"refresh_token": "refresh-NEW-def"})
+        creds, err = pt.prepare_x(self._env(), dry=False, post_fn=post)
+        self.assertEqual(err, "refresh_missing_access_token")
+        self.assertEqual(self.out.read_text(), "refresh-NEW-def")
+
+    def test_refresh_failure_reports_error_without_tokens(self):
+        post = lambda *a, **k: _Resp(400, {"error": "invalid_request"})
+        creds, err = pt.prepare_x(self._env(), dry=False, post_fn=post)
+        self.assertEqual(err, "refresh_http_400:invalid_request")
+        self.assertEqual(creds["error"], err)
+        self.assertFalse(self.out.exists())
+        for s in SECRETS:
+            self.assertNotIn(s, err)
+
+    def test_refresh_network_error(self):
+        def post(*a, **k):
+            raise ConnectionError("boom")
+        creds, err = pt.prepare_x(self._env(), dry=False, post_fn=post)
+        self.assertEqual(err, "refresh_request_failed:ConnectionError")
+
+    def test_dry_run_never_rotates(self):
+        def post(*a, **k):
+            raise AssertionError("dry run must not refresh")
+        creds, err = pt.prepare_x(self._env(), dry=True, post_fn=post)
+        self.assertIsNone(err)
+        self.assertEqual(creds["mode"], "oauth2")
+        self.assertFalse(self.out.exists())
+
+    def test_oauth2_preferred_over_oauth1(self):
+        env = self._env(X_API_KEY="a", X_API_SECRET="b", X_ACCESS_TOKEN="c", X_ACCESS_TOKEN_SECRET="d")
+        post = lambda *a, **k: _Resp(200, {"access_token": "access-TOK-ghi", "refresh_token": "refresh-NEW-def"})
+        creds, _ = pt.prepare_x(env, dry=False, post_fn=post)
+        self.assertEqual(creds["mode"], "oauth2")
+
+    def test_oauth1_fallback_when_oauth2_unset(self):
+        env = {"X_API_KEY": "a", "X_API_SECRET": "b", "X_ACCESS_TOKEN": "c", "X_ACCESS_TOKEN_SECRET": "d"}
+        creds, err = pt.prepare_x(env, dry=False)
+        self.assertIsNone(err)
+        self.assertEqual(creds["api_key"], "a")
+        self.assertNotIn("mode", creds)
+
+    def test_partial_oauth2_is_an_error(self):
+        creds, err = pt.prepare_x({"X_CLIENT_ID": "cid-123"}, dry=False)
+        self.assertIsNone(creds)
+        self.assertEqual(err, "oauth2_incomplete_missing_X_CLIENT_SECRET_X_REFRESH_TOKEN")
+
+    def test_nothing_configured_skips_x(self):
+        self.assertEqual(pt.prepare_x({}, dry=False), (None, None))
+
+
+class XOAuth2PostTests(unittest.TestCase):
+    CREDS = {"mode": "oauth2", "access_token": "access-TOK-ghi"}
+    CARD = "https://nooralhikmah.com/cards/1.png"
+    LINK = "https://nooralhikmah.com/poems/1"
+
+    def _fake_requests(self, upload_status=200, tweet_status=201):
+        calls = []
+
+        class Fake:
+            @staticmethod
+            def get(url, timeout=None):
+                calls.append(("GET", url, {}))
+                return _Resp(200, {}, content=b"\x89PNG")
+
+            @staticmethod
+            def post(url, **kw):
+                calls.append(("POST", url, kw))
+                if url == pt.X_MEDIA_URL:
+                    if upload_status in (200, 201):
+                        return _Resp(upload_status, {"data": {"id": "m-77"}})
+                    return _Resp(upload_status, {"title": "Forbidden"})
+                return _Resp(tweet_status, {"data": {"id": "t-1"}})
+        return Fake, calls
+
+    def test_media_upload_and_tweet_use_bearer(self):
+        fake, calls = self._fake_requests()
+        with mock.patch.dict(sys.modules, {"requests": fake}):
+            http, out = pt.post_x("verse", self.CARD, dict(self.CREDS), fallback_url=self.LINK)
+        self.assertEqual(http, 201)
+        self.assertTrue(out["_media_attached"])
+        up = next(c for c in calls if c[1] == pt.X_MEDIA_URL)
+        self.assertEqual(up[1], "https://api.x.com/2/media/upload")
+        self.assertEqual(up[2]["headers"]["Authorization"], "Bearer access-TOK-ghi")
+        self.assertEqual(up[2]["data"], {"media_category": "tweet_image"})
+        self.assertEqual(up[2]["files"]["media"][2], "image/png")
+        tw = next(c for c in calls if c[1] == pt.X_TWEET_URL)
+        self.assertEqual(tw[2]["headers"]["Authorization"], "Bearer access-TOK-ghi")
+        self.assertEqual(tw[2]["json"], {"text": "verse", "media": {"media_ids": ["m-77"]}})
+
+    def test_media_failure_falls_back_to_text_with_poem_link(self):
+        fake, calls = self._fake_requests(upload_status=403)
+        with mock.patch.dict(sys.modules, {"requests": fake}):
+            http, out = pt.post_x("verse", self.CARD, dict(self.CREDS), fallback_url=self.LINK)
+        self.assertEqual(http, 201)
+        self.assertFalse(out["_media_attached"])
+        self.assertEqual(out["_media_note"], "media_upload_http_403")
+        tw = next(c for c in calls if c[1] == pt.X_TWEET_URL)
+        self.assertEqual(tw[2]["json"], {"text": "verse\n" + self.LINK})
+
+    def test_fallback_does_not_duplicate_link(self):
+        fake, calls = self._fake_requests(upload_status=403)
+        with mock.patch.dict(sys.modules, {"requests": fake}):
+            pt.post_x("verse " + self.LINK, self.CARD, dict(self.CREDS), fallback_url=self.LINK)
+        tw = next(c for c in calls if c[1] == pt.X_TWEET_URL)
+        self.assertEqual(tw[2]["json"]["text"], "verse " + self.LINK)
+
+    def test_oauth1_still_signs(self):
+        fake, calls = self._fake_requests()
+        creds = {"api_key": "k", "api_secret": "s", "access_token": "t", "access_token_secret": "ts"}
+        with mock.patch.dict(sys.modules, {"requests": fake}):
+            pt.post_x("verse", self.CARD, creds)
+        tw = next(c for c in calls if c[1] == pt.X_TWEET_URL)
+        self.assertTrue(tw[2]["headers"]["Authorization"].startswith("OAuth "))
+
+    def test_auth_error_creds_do_not_call_network(self):
+        class Boom:
+            def __getattr__(self, n):
+                raise AssertionError("no network")
+        with mock.patch.dict(sys.modules, {"requests": Boom()}):
+            http, out = pt.post_x("v", self.CARD, {"mode": "oauth2", "error": "refresh_http_400"})
+        self.assertEqual(http, 0)
+
+    def test_cross_post_logs_no_tokens(self):
+        fake, calls = self._fake_requests(upload_status=403)
+        log_path = Path(tempfile.mkdtemp()) / "log.jsonl"
+        buf = io.StringIO()
+        with mock.patch.object(pt, "LOG", log_path), mock.patch.dict(sys.modules, {"requests": fake}), \
+                contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            ok = pt.cross_post("2026-12-21", SAMPLE, "cap", self.CARD, fb_page_id="", fb_token="",
+                               x_creds=dict(self.CREDS))
+        self.assertTrue(ok)
+        rec = json.loads(log_path.read_text().strip().splitlines()[-1])
+        self.assertEqual((rec["channel"], rec["auth"], rec["media_attached"]), ("x", "oauth2", False))
+        self.assertNotIn("access-TOK-ghi", log_path.read_text() + buf.getvalue())
+
+
+class XOAuth2MainNoLeakTests(unittest.TestCase):
+    def test_main_refresh_failure_is_nonzero_and_leaks_nothing(self):
+        out = Path(tempfile.mkdtemp()) / "rt.new"
+        log_path = Path(tempfile.mkdtemp()) / "log.jsonl"
+        env = {**O2_ENV, "X_REFRESH_TOKEN_OUT_FILE": str(out), "DRY_RUN": "true",
+               "POST_DATE": "2026-12-21", "CARD_BASE_URL": BASE}
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(pt, "LOG", log_path), \
+                contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = pt.main()
+        self.assertEqual(code, 0)  # dry run: no refresh, no rotation
+        self.assertFalse(out.exists())
+        text = log_path.read_text() + buf.getvalue()
+        for s in SECRETS[:2]:
+            self.assertNotIn(s, text)
+
+    def test_main_real_run_refresh_failure_returns_1(self):
+        out = Path(tempfile.mkdtemp()) / "rt.new"
+        log_path = Path(tempfile.mkdtemp()) / "log.jsonl"
+        env = {**O2_ENV, "X_REFRESH_TOKEN_OUT_FILE": str(out), "DRY_RUN": "false",
+               "POST_DATE": "2026-12-21", "CARD_BASE_URL": BASE}
+
+        def fake_post(url, *a, **k):
+            if url == pt.X_TOKEN_URL:
+                return _Resp(400, {"error": "invalid_request", "echo": "refresh-OLD-abc"})
+            raise AssertionError("unexpected post " + url)
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(pt, "LOG", log_path), \
+                mock.patch.dict(sys.modules, {"requests": types.SimpleNamespace(post=fake_post)}), \
+                mock.patch.object(pt, "run", lambda **k: 0), \
+                contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = pt.main()
+        self.assertEqual(code, 1)
+        text = log_path.read_text() + buf.getvalue()
+        self.assertIn("refresh_http_400", text)
+        for s in SECRETS:
+            self.assertNotIn(s, text)
+
+
+def _load_auth_script():
+    spec = importlib.util.spec_from_file_location("x_oauth2_auth", ROOT / "scripts" / "x_oauth2_auth.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class XOAuth2AuthScriptTests(unittest.TestCase):
+    def setUp(self):
+        self.m = _load_auth_script()
+
+    def test_pkce_s256(self):
+        import hashlib
+        v, c = self.m.pkce_pair()
+        self.assertTrue(43 <= len(v) <= 128)
+        expect = _b64.urlsafe_b64encode(hashlib.sha256(v.encode()).digest()).rstrip(b"=").decode()
+        self.assertEqual(c, expect)
+
+    def test_authorize_url(self):
+        url = self.m.authorize_url("cid-123", "chal", "st4te")
+        parts = _up.urlsplit(url)
+        q = _up.parse_qs(parts.query)
+        self.assertEqual(f"{parts.scheme}://{parts.netloc}{parts.path}", "https://x.com/i/oauth2/authorize")
+        self.assertEqual(q["redirect_uri"], ["https://nooralhikmah.com/auth/callback"])
+        self.assertEqual(q["code_challenge_method"], ["S256"])
+        self.assertEqual(q["response_type"], ["code"])
+        scopes = set(q["scope"][0].split())
+        self.assertTrue({"tweet.read", "tweet.write", "users.read", "offline.access"} <= scopes)
+        self.assertTrue(scopes & {"media", "media.write"})
+
+    def test_parse_callback_validates_state(self):
+        cb = "https://nooralhikmah.com/auth/callback?state=st4te&code=abc123"
+        self.assertEqual(self.m.parse_callback(cb, "st4te"), "abc123")
+        with self.assertRaises(ValueError):
+            self.m.parse_callback(cb, "other")
+        with self.assertRaises(ValueError):
+            self.m.parse_callback("https://nooralhikmah.com/auth/callback?error=access_denied&state=st4te", "st4te")
+
+    def test_stdlib_only(self):
+        src = (ROOT / "scripts" / "x_oauth2_auth.py").read_text()
+        self.assertNotIn("import requests", src)
+
+
+class WorkflowOAuth2Tests(unittest.TestCase):
+    def test_workflow_passes_oauth2_and_persists_rotation(self):
+        wf = (ROOT / ".github" / "workflows" / "daily-post.yml").read_text()
+        for name in ("X_CLIENT_ID", "X_CLIENT_SECRET", "X_REFRESH_TOKEN", "FB_PAGE_ID"):
+            self.assertIn(f"{name}: ${{{{ secrets.{name} }}}}", wf)
+        self.assertIn("X_REFRESH_TOKEN_OUT_FILE: /tmp/x_refresh_token.new", wf)
+        self.assertIn("if: always()", wf)
+        self.assertIn("GH_TOKEN: ${{ secrets.GH_SECRETS_PAT }}", wf)
+        self.assertIn('gh secret set X_REFRESH_TOKEN --repo "${{ github.repository }}" < /tmp/x_refresh_token.new', wf)
 
 
 if __name__ == "__main__":

@@ -39,8 +39,15 @@ Config via environment (GitHub Actions secrets / workflow env):
   FB_PAGE_ID       — Facebook Page id for cross-post (optional; needs a token
                      with pages_manage_posts — IG-only tokens cannot post)
   FB_ACCESS_TOKEN  — token with pages_manage_posts (defaults to IG_ACCESS_TOKEN)
+  X_CLIENT_ID, X_CLIENT_SECRET, X_REFRESH_TOKEN
+                   — X (@nooralhikmaha) OAuth 2.0 user context (preferred when
+                     all three are set). The refresh token is exchanged for a
+                     2-hour access token; X rotates the refresh token, so the
+                     new one is written (mode 0600) to X_REFRESH_TOKEN_OUT_FILE
+                     immediately after refresh, before any post.
+  X_REFRESH_TOKEN_OUT_FILE — where to write the rotated refresh token
   X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET
-                   — X (@nooralhikmaha) OAuth 1.0a user keys (optional)
+                   — X (@nooralhikmaha) OAuth 1.0a user keys (fallback)
   DRY_RUN          — "true" to resolve + print without posting    (optional)
   POST_DATE        — ISO date override (default: today, Asia/Dubai) (optional)
   SKIP_LIVE_CAPTION — "true" to skip the live poem-page check     (tests only)
@@ -310,6 +317,115 @@ def x_creds_from_env(env: dict | None = None) -> dict | None:
     return c if all(v.strip() for v in c.values()) else None
 
 
+# --- X OAuth 2.0 user context (PKCE + refresh token) -------------------------
+X_TOKEN_URL = "https://api.x.com/2/oauth2/token"
+X_OAUTH2_ENV = ("X_CLIENT_ID", "X_CLIENT_SECRET", "X_REFRESH_TOKEN")
+DEFAULT_REFRESH_OUT = "/tmp/x_refresh_token.new"
+
+
+def x_oauth2_from_env(env: dict | None = None) -> dict | None:
+    env = os.environ if env is None else env
+    c = {k: (env.get(k) or "").strip() for k in X_OAUTH2_ENV}
+    if not all(c.values()):
+        return None
+    return {"client_id": c["X_CLIENT_ID"], "client_secret": c["X_CLIENT_SECRET"],
+            "refresh_token": c["X_REFRESH_TOKEN"],
+            "out_file": (env.get("X_REFRESH_TOKEN_OUT_FILE") or "").strip()}
+
+
+def x_basic_auth(client_id: str, client_secret: str) -> str:
+    """RFC 6749 §2.3.1: Basic base64(urlencode(id) : urlencode(secret))."""
+    q = lambda v: urllib.parse.quote(v, safe="")
+    raw = f"{q(client_id)}:{q(client_secret)}".encode()
+    return "Basic " + base64.b64encode(raw).decode()
+
+
+def write_private(path: str, value: str) -> None:
+    """Atomically write value to path with mode 0600."""
+    p = Path(path)
+    if p.parent and not p.parent.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + f".tmp{os.getpid()}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, value.encode())
+        os.fchmod(fd, 0o600)
+    finally:
+        os.close(fd)
+    os.replace(tmp, p)
+    os.chmod(p, 0o600)
+
+
+def refresh_x_oauth2(cfg: dict, post_fn=None) -> tuple[str | None, str]:
+    """Exchange the refresh token for an access token.
+
+    Returns (access_token or None, status). The rotated refresh token, when X
+    returns one, is written to cfg['out_file'] (or DEFAULT_REFRESH_OUT) with
+    mode 0600 BEFORE this function returns, so a later post failure can never
+    lose it. No token value is ever printed or logged.
+    """
+    if post_fn is None:
+        import requests
+        post_fn = requests.post
+    try:
+        r = post_fn(X_TOKEN_URL,
+                    data={"grant_type": "refresh_token", "refresh_token": cfg["refresh_token"]},
+                    headers={"Authorization": x_basic_auth(cfg["client_id"], cfg["client_secret"]),
+                             "Content-Type": "application/x-www-form-urlencoded"},
+                    timeout=60)
+    except Exception as exc:  # network error: old refresh token still valid
+        return None, f"refresh_request_failed:{type(exc).__name__}"
+    try:
+        payload = r.json()
+    except ValueError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    new_refresh = payload.get("refresh_token")
+    if isinstance(new_refresh, str) and new_refresh.strip():
+        try:
+            write_private(cfg.get("out_file") or DEFAULT_REFRESH_OUT, new_refresh.strip())
+        except OSError as exc:
+            # Rotated token could not be persisted: do not post, surface loudly.
+            return None, f"rotated_token_write_failed:{type(exc).__name__}"
+    if r.status_code != 200:
+        err = payload.get("error") if isinstance(payload.get("error"), str) else ""
+        return None, f"refresh_http_{r.status_code}{':' + err if err else ''}"
+    access = payload.get("access_token")
+    if not isinstance(access, str) or not access:
+        return None, "refresh_missing_access_token"
+    return access, "ok"
+
+
+def prepare_x(env: dict | None = None, *, dry: bool, post_fn=None) -> tuple[dict | None, str | None]:
+    """Pick the X auth mode. OAuth 2.0 wins when all three vars are set.
+
+    Returns (creds_for_post_x or None, error_status or None). On dry runs the
+    refresh token is NOT exchanged (that would rotate and invalidate it).
+    """
+    env = os.environ if env is None else env
+    o2 = x_oauth2_from_env(env)
+    if o2:
+        if dry:
+            return {"mode": "oauth2", "dry": True}, None
+        access, status = refresh_x_oauth2(o2, post_fn=post_fn)
+        if not access:
+            return {"mode": "oauth2", "error": status}, status
+        return {"mode": "oauth2", "access_token": access}, None
+    partial = [k for k in X_OAUTH2_ENV if (env.get(k) or "").strip()]
+    o1 = x_creds_from_env(env)
+    if partial and not o1:
+        missing = [k for k in X_OAUTH2_ENV if k not in partial]
+        return None, "oauth2_incomplete_missing_" + "_".join(missing)
+    return o1, None
+
+
+def x_auth_header(method: str, url: str, creds: dict) -> str:
+    if creds.get("mode") == "oauth2":
+        return "Bearer " + creds["access_token"]
+    return oauth1_header(method, url, creds)
+
+
 def post_facebook_page(page_id: str, token: str, image_url: str, caption: str) -> tuple[int, dict]:
     import requests
     pg = requests.get(f"{GRAPH}/{page_id}", params={"fields": "access_token", "access_token": token}, timeout=60)
@@ -325,29 +441,49 @@ def post_facebook_page(page_id: str, token: str, image_url: str, caption: str) -
         return r.status_code, {"body": r.text[:200]}
 
 
-def post_x(text: str, image_url: str, creds: dict) -> tuple[int, dict]:
+def post_x(text: str, image_url: str, creds: dict, fallback_url: str = "") -> tuple[int, dict]:
+    if creds.get("error"):
+        return 0, {"error": "x_auth_failed", "detail": creds["error"]}
     import requests
     media_id = None
+    media_note = ""
     try:  # image is best-effort; text-only tweet is the fallback
         img = requests.get(image_url, timeout=60)
         if img.status_code == 200:
             up = requests.post(X_MEDIA_URL, files={"media": ("card.png", img.content, "image/png")},
                                data={"media_category": "tweet_image"},
-                               headers={"Authorization": oauth1_header("POST", X_MEDIA_URL, creds)}, timeout=60)
+                               headers={"Authorization": x_auth_header("POST", X_MEDIA_URL, creds)}, timeout=60)
             if up.status_code in (200, 201):
                 j = up.json()
                 media_id = (j.get("data") or j).get("id") or j.get("media_id_string")
-    except Exception:
+            if not media_id:
+                media_note = f"media_upload_http_{up.status_code}"
+        else:
+            media_note = f"card_fetch_http_{img.status_code}"
+    except Exception as exc:
         media_id = None
+        media_note = f"media_upload_failed:{type(exc).__name__}"
     body: dict = {"text": text}
     if media_id:
         body["media"] = {"media_ids": [str(media_id)]}
+    elif fallback_url and fallback_url not in text:
+        # text-only fallback: make sure the poem page link is present
+        candidate = f"{text}\n{fallback_url}"
+        if x_weighted_len(candidate) <= X_LIMIT:
+            body["text"] = candidate
     r = requests.post(X_TWEET_URL, json=body,
-                      headers={"Authorization": oauth1_header("POST", X_TWEET_URL, creds)}, timeout=60)
+                      headers={"Authorization": x_auth_header("POST", X_TWEET_URL, creds)}, timeout=60)
     try:
-        return r.status_code, r.json()
+        out = r.json()
     except ValueError:
-        return r.status_code, {"body": r.text[:200]}
+        out = {"body": r.text[:200]}
+    if not isinstance(out, dict):
+        out = {"body": str(out)[:200]}
+    out = dict(out)
+    out["_media_attached"] = bool(media_id)
+    if media_note:
+        out["_media_note"] = media_note
+    return r.status_code, out
 
 
 def cross_post(target: str, entry: dict, caption: str, image_url: str, *,
@@ -365,11 +501,20 @@ def cross_post(target: str, entry: dict, caption: str, image_url: str, *,
         ok &= good
     if x_creds:
         text = x_text(entry)
-        http, payload = (x_fn or post_x)(text, image_url, x_creds)
+        poem_link = (entry.get("poem_url") or "").strip() or f"{SITE_ORIGIN}/poems/{entry.get('poem_id')}"
+        if x_fn is not None:
+            http, payload = x_fn(text, image_url, x_creds)
+        else:
+            http, payload = post_x(text, image_url, x_creds, fallback_url=poem_link)
         good = http in (200, 201)
+        media_attached = payload.pop("_media_attached", None) if isinstance(payload, dict) else None
+        media_note = payload.pop("_media_note", None) if isinstance(payload, dict) else None
         log({"date": target, "status": "posted" if good else "error", "channel": "x",
              "poem_id": entry.get("poem_id"), "http": http,
+             "auth": "oauth2" if x_creds.get("mode") == "oauth2" else "oauth1",
              "tweet_id": (payload.get("data") or {}).get("id"),
+             **({} if media_attached is None else {"media_attached": media_attached}),
+             **({} if not media_note else {"media_note": media_note}),
              **({} if good else {"body": str(payload)[:300]})})
         ok &= good
     return ok
@@ -786,7 +931,13 @@ def main() -> int:
     dry = os.environ.get("DRY_RUN", "").lower() == "true"
     base = os.environ.get("CARD_BASE_URL", "")
     skip_live = os.environ.get("SKIP_LIVE_CAPTION", "").lower() == "true"
-    return run(
+    # Refresh happens here, before any posting, and the rotated refresh token is
+    # persisted immediately (see refresh_x_oauth2).
+    x_creds, x_err = prepare_x(dry=dry)
+    if x_err:
+        log({"date": target, "status": "error", "channel": "x", "reason": x_err,
+             "note": "X auth not usable; no token values are logged"})
+    code = run(
         target=target,
         dry=dry,
         card_base_url=base,
@@ -794,9 +945,12 @@ def main() -> int:
         ig_id=os.environ.get("IG_USER_ID", ""),
         fb_page_id=os.environ.get("FB_PAGE_ID", ""),
         fb_token=os.environ.get("FB_ACCESS_TOKEN") or os.environ.get("IG_ACCESS_TOKEN", ""),
-        x_creds=x_creds_from_env(),
+        x_creds=x_creds,
         skip_live_caption=skip_live,
     )
+    if x_err and not dry:
+        return 1  # X configured but unusable: make the Actions run visibly red
+    return code
 
 
 if __name__ == "__main__":

@@ -36,6 +36,11 @@ Config via environment (GitHub Actions secrets / workflow env):
   IG_USER_ID       — Instagram business account id               (secret)
   CARD_BASE_URL    — public site base with trailing slash, e.g.
                      https://nooralhikmah.com/
+  FB_PAGE_ID       — Facebook Page id for cross-post (optional; needs a token
+                     with pages_manage_posts — IG-only tokens cannot post)
+  FB_ACCESS_TOKEN  — token with pages_manage_posts (defaults to IG_ACCESS_TOKEN)
+  X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET
+                   — X (@nooralhikmaha) OAuth 1.0a user keys (optional)
   DRY_RUN          — "true" to resolve + print without posting    (optional)
   POST_DATE        — ISO date override (default: today, Asia/Dubai) (optional)
   SKIP_LIVE_CAPTION — "true" to skip the live poem-page check     (tests only)
@@ -47,9 +52,14 @@ from __future__ import annotations
 
 import json
 import os
+import base64
+import hashlib
+import hmac
 import re
 import sys
 import time
+import uuid
+import urllib.parse
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone, timedelta
@@ -238,6 +248,131 @@ def extract_poem_jsonld_text(html: str) -> str | None:
 
 def missing_ig_secrets(token: str | None, ig_id: str | None) -> bool:
     return not (token or "").strip() or not (ig_id or "").strip()
+
+
+# ---------------------------------------------------------------------------
+# Cross-posting (Facebook Page, X). Runs only AFTER Instagram succeeded, uses
+# only fields already on the queue row, and is skipped when its secrets are
+# unset. A failure here never un-posts Instagram; it is logged and the run
+# exits non-zero so the Actions job is visibly red.
+# ---------------------------------------------------------------------------
+X_LIMIT = 280
+X_URL_WEIGHT = 23
+X_TWEET_URL = "https://api.x.com/2/tweets"
+X_MEDIA_URL = "https://api.x.com/2/media/upload"
+
+
+def x_weighted_len(text: str) -> int:
+    return len(re.sub(r"https?://\S+", "x" * X_URL_WEIGHT, text))
+
+
+def x_text(entry: dict) -> str:
+    """Queued twitter_caption if it fits X's 280 limit, else a compact form
+    built only from queue fields (verse + poet + poem URL + one tag)."""
+    queued = (entry.get("twitter_caption") or "").strip()
+    if queued and x_weighted_len(queued) <= X_LIMIT:
+        return queued
+    parts = [entry.get("arabic", "").strip(), "— " + entry.get("poet", "").strip(),
+             entry.get("poem_url", "").strip(), "#NoorAlHikmah"]
+    text = "\n".join(p for p in parts if p and p != "—")
+    if x_weighted_len(text) > X_LIMIT:
+        text = "\n".join(p for p in parts[1:] if p and p != "—")  # no verse: link card only
+    return text
+
+
+def oauth1_header(method: str, url: str, creds: dict, extra: dict | None = None,
+                  nonce: str | None = None, ts: str | None = None) -> str:
+    """RFC 5849 HMAC-SHA1 header. 'extra' = body/query params that must be signed
+    (empty for JSON and multipart bodies)."""
+    oauth = {
+        "oauth_consumer_key": creds["api_key"],
+        "oauth_nonce": nonce or uuid.uuid4().hex,
+        "oauth_signature_method": "HMAC-SHA1",
+        "oauth_timestamp": ts or str(int(time.time())),
+        "oauth_token": creds["access_token"],
+        "oauth_version": "1.0",
+    }
+    q = lambda v: urllib.parse.quote(str(v), safe="~")
+    params = {**oauth, **(extra or {})}
+    norm = "&".join(f"{q(k)}={q(v)}" for k, v in sorted(params.items()))
+    base = "&".join([method.upper(), q(url), q(norm)])
+    key = f"{q(creds['api_secret'])}&{q(creds['access_token_secret'])}"
+    sig = base64.b64encode(hmac.new(key.encode(), base.encode(), hashlib.sha1).digest()).decode()
+    oauth["oauth_signature"] = sig
+    return "OAuth " + ", ".join(f'{q(k)}="{q(v)}"' for k, v in sorted(oauth.items()))
+
+
+def x_creds_from_env(env: dict | None = None) -> dict | None:
+    env = os.environ if env is None else env
+    c = {"api_key": env.get("X_API_KEY", ""), "api_secret": env.get("X_API_SECRET", ""),
+         "access_token": env.get("X_ACCESS_TOKEN", ""),
+         "access_token_secret": env.get("X_ACCESS_TOKEN_SECRET", "")}
+    return c if all(v.strip() for v in c.values()) else None
+
+
+def post_facebook_page(page_id: str, token: str, image_url: str, caption: str) -> tuple[int, dict]:
+    import requests
+    pg = requests.get(f"{GRAPH}/{page_id}", params={"fields": "access_token", "access_token": token}, timeout=60)
+    page_token = pg.json().get("access_token") if pg.status_code == 200 else None
+    if not page_token:
+        return pg.status_code, {"error": "no page access token"}
+    r = requests.post(f"{GRAPH}/{page_id}/photos",
+                      params={"url": image_url, "caption": caption, "published": "true",
+                              "access_token": page_token}, timeout=60)
+    try:
+        return r.status_code, r.json()
+    except ValueError:
+        return r.status_code, {"body": r.text[:200]}
+
+
+def post_x(text: str, image_url: str, creds: dict) -> tuple[int, dict]:
+    import requests
+    media_id = None
+    try:  # image is best-effort; text-only tweet is the fallback
+        img = requests.get(image_url, timeout=60)
+        if img.status_code == 200:
+            up = requests.post(X_MEDIA_URL, files={"media": ("card.png", img.content, "image/png")},
+                               data={"media_category": "tweet_image"},
+                               headers={"Authorization": oauth1_header("POST", X_MEDIA_URL, creds)}, timeout=60)
+            if up.status_code in (200, 201):
+                j = up.json()
+                media_id = (j.get("data") or j).get("id") or j.get("media_id_string")
+    except Exception:
+        media_id = None
+    body: dict = {"text": text}
+    if media_id:
+        body["media"] = {"media_ids": [str(media_id)]}
+    r = requests.post(X_TWEET_URL, json=body,
+                      headers={"Authorization": oauth1_header("POST", X_TWEET_URL, creds)}, timeout=60)
+    try:
+        return r.status_code, r.json()
+    except ValueError:
+        return r.status_code, {"body": r.text[:200]}
+
+
+def cross_post(target: str, entry: dict, caption: str, image_url: str, *,
+               fb_page_id: str, fb_token: str, x_creds: dict | None,
+               fb_fn=None, x_fn=None) -> bool:
+    """Returns True if every ENABLED cross-channel succeeded."""
+    ok = True
+    if fb_page_id and fb_token:
+        http, payload = (fb_fn or post_facebook_page)(fb_page_id, fb_token, image_url, caption)
+        good = http == 200
+        log({"date": target, "status": "posted" if good else "error", "channel": "facebook",
+             "poem_id": entry.get("poem_id"), "http": http,
+             "post_id": payload.get("post_id") or payload.get("id"),
+             **({} if good else {"body": str(payload)[:300]})})
+        ok &= good
+    if x_creds:
+        text = x_text(entry)
+        http, payload = (x_fn or post_x)(text, image_url, x_creds)
+        good = http in (200, 201)
+        log({"date": target, "status": "posted" if good else "error", "channel": "x",
+             "poem_id": entry.get("poem_id"), "http": http,
+             "tweet_id": (payload.get("data") or {}).get("id"),
+             **({} if good else {"body": str(payload)[:300]})})
+        ok &= good
+    return ok
 
 
 def _miss(target: str, reason: str, **extra) -> dict:
@@ -542,6 +677,11 @@ def run(
     queue_path: Path = QUEUE,
     allowlist_path: Path = ALLOWLIST,
     publish_fn: Callable[[str, str, str, str], tuple[int, dict]] | None = None,
+    fb_page_id: str = "",
+    fb_token: str = "",
+    x_creds: dict | None = None,
+    fb_fn=None,
+    x_fn=None,
 ) -> int:
     try:
         allow = load_allowlist(allowlist_path)
@@ -582,7 +722,10 @@ def run(
     if dry:
         log({"date": target, "status": "dry_run", "poet": entry.get("poet"),
              "poem_id": entry.get("poem_id"), "image_url": image_url,
-             "caption_len": len(caption), "caption": caption})
+             "caption_len": len(caption), "caption": caption,
+             "channels": {"instagram": True, "facebook": bool(fb_page_id and fb_token),
+                          "x": bool(x_creds)},
+             "x_text_len": x_weighted_len(x_text(entry))})
         return 0
 
     if missing_ig_secrets(token, ig_id):
@@ -601,7 +744,8 @@ def run(
         log({"date": target, "status": "posted", "poet": entry.get("poet"),
              "poem_id": entry.get("poem_id"), "genre": entry.get("genre"),
              "media_id": payload.get("id"), "image_url": image_url})
-        return 0
+        return 0 if cross_post(target, entry, caption, image_url, fb_page_id=fb_page_id,
+                               fb_token=fb_token, x_creds=x_creds, fb_fn=fb_fn, x_fn=x_fn) else 1
 
     import requests
 
@@ -633,7 +777,8 @@ def run(
     log({"date": target, "status": "posted", "poet": entry.get("poet"),
          "poem_id": entry.get("poem_id"), "genre": entry.get("genre"),
          "media_id": pub.json().get("id"), "image_url": image_url})
-    return 0
+    return 0 if cross_post(target, entry, caption, image_url, fb_page_id=fb_page_id,
+                           fb_token=fb_token, x_creds=x_creds, fb_fn=fb_fn, x_fn=x_fn) else 1
 
 
 def main() -> int:
@@ -647,6 +792,9 @@ def main() -> int:
         card_base_url=base,
         token=os.environ.get("IG_ACCESS_TOKEN", ""),
         ig_id=os.environ.get("IG_USER_ID", ""),
+        fb_page_id=os.environ.get("FB_PAGE_ID", ""),
+        fb_token=os.environ.get("FB_ACCESS_TOKEN") or os.environ.get("IG_ACCESS_TOKEN", ""),
+        x_creds=x_creds_from_env(),
         skip_live_caption=skip_live,
     )
 

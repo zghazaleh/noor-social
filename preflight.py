@@ -4,7 +4,7 @@ preflight.py — fail-closed check of the next N queue days.
 
 Verifies each upcoming broadcast-queue.json row against:
   - hard denylist
-  - authenticated-ids.json (264)
+  - authenticated-ids.json (83)
   - card_path == cards/{id}.png
   - live PNG HEAD (CARD_BASE_URL + card_path → 200 image/png)
   - caption authenticity (queued Arabic == live /poems/{id} JSON-LD)

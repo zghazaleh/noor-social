@@ -1,6 +1,6 @@
 name: Daily Instagram Post
 
-# Fail-closed daily verse poster. 05:30 UTC == 09:30 Asia/Dubai.
+# Fail-closed daily verse poster. Target schedule once unpaused: 15:30 UTC == 19:30 Asia/Dubai.
 #
 # DO NOT Enable this workflow in the Actions UI until IG_ACCESS_TOKEN and
 # IG_USER_ID are minted by CoS and stored as repository secrets. Empty
@@ -10,7 +10,8 @@ name: Daily Instagram Post
 # Images are fetched from https://nooralhikmah.com/cards/{id}.png (not GitHub raw).
 # Captions are queued fields verified against https://nooralhikmah.com/poems/{id}.
 on:
-  # Publication paused by user approval on 2026-10-03. No cron trigger.
+  # Publication paused under POETRY_SOURCE_REVIEW. No active cron trigger.
+  # Target when Zaid lifts hold: cron: '30 15 * * *' (15:30 UTC == 19:30 Asia/Dubai)
   workflow_dispatch:
     inputs:
       dry_run:

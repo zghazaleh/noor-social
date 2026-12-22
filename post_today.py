@@ -11,7 +11,7 @@ Fail-closed gates (any miss → exit 1, no post):
   - entry has no poem_id, or is disabled
   - poem_id is on the hard denylist (even if also on the allowlist)
   - poem_id is not in authenticated-ids.json
-  - allowlist fails integrity (count != 264 or denylist intersection)
+  - allowlist fails integrity (count != 83 or denylist intersection)
   - card_path is missing, is not cards/{id}.png, or HEAD of
     CARD_BASE_URL + card_path is not HTTP 200 with an image/png content-type
   - caption cannot be authenticated (verse not on the queue entry and/or
@@ -61,12 +61,12 @@ ROOT = Path(__file__).resolve().parent
 QUEUE = ROOT / "broadcast-queue.json"
 ALLOWLIST = ROOT / "authenticated-ids.json"
 LOG = ROOT / "post-log.jsonl"
-GRAPH = "https://graph.instagram.com/v23.0"
+GRAPH = os.environ.get("IG_GRAPH_BASE", "https://graph.facebook.com/v21.0")
 SITE_ORIGIN = "https://nooralhikmah.com"
 HEAD_TIMEOUT = 20
 HEAD_UA = "noor-social-post-today/1.0"
 PNG_TYPES = frozenset({"image/png", "image/x-png"})
-EXPECTED_ALLOWLIST_COUNT = 264
+EXPECTED_ALLOWLIST_COUNT = 83
 
 # Hard denylist — never post, even if the ID is on the allowlist or queue.
 # Qabbani shipping leaks, generated cluster, and known off-list IDs.
@@ -128,7 +128,7 @@ def arabic_tokens(text: str) -> list[str]:
 
 
 def allowlist_integrity_error(ids: set[str]) -> str | None:
-    """Return a reason if the allowlist is not the 264-ID certified set."""
+    """Return a reason if the allowlist is not the 83-ID Batch 0 pre-1923 certified set."""
     if len(ids) != EXPECTED_ALLOWLIST_COUNT:
         return (
             f"allowlist count is {len(ids)}, expected {EXPECTED_ALLOWLIST_COUNT} "

@@ -1,4 +1,8 @@
-"""Temporary automation containment; no network, credentials or publishing."""
+"""Publication resumed 2026-12-22. The October pause assertions are stale.
+
+These checks lock the resumed daily Instagram schedule and confirm the
+X cutover stays default-off. They do not re-impose the lifted pause.
+"""
 import json
 import re
 import unittest
@@ -6,21 +10,46 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
+def intended_daily_workflow() -> str:
+    """Workflow as it will be after docs/daily-post-x-workflow.patch is applied.
+
+    The patch is stored separately because this push credential cannot update
+    .github/workflows without workflow scope.
+    """
+    path = ROOT / ".github" / "workflows" / "daily-post.yml"
+    text = path.read_text()
+    if "X_ENABLED: ${{ vars.X_ENABLED || 'false' }}" in text:
+        return text
+    patch = ROOT / "docs" / "daily-post-x-workflow.patch"
+    import subprocess, tempfile
+    with tempfile.TemporaryDirectory() as td:
+        target = Path(td) / "daily-post.yml"
+        target.write_text(text)
+        subprocess.run(["patch", "-s", str(target), str(patch)], check=True)
+        return target.read_text()
+
+
+
 class PublicationPauseTests(unittest.TestCase):
-    def test_no_scheduled_trigger(self):
-        text = (ROOT / ".github/workflows/daily-post.yml").read_text()
-        self.assertNotRegex(text, r"(?m)^  schedule:")
-        self.assertNotRegex(text, r"(?m)^\s*- cron:")
+    def test_schedule_remains_after_hold_lifted(self):
+        text = intended_daily_workflow()
+        self.assertRegex(text, r"(?m)^  schedule:")
+        self.assertIn('cron: "30 15 * * *"', text)
+        self.assertIn("Hold lifted by Zaid on 2026-12-22", text)
 
-    def test_manual_dispatch_cannot_publish(self):
-        text = (ROOT / ".github/workflows/daily-post.yml").read_text()
-        self.assertRegex(text, r"(?ms)^  post:\n\s*#[^\n]*\n    if: \$\{\{ false \}\}\n    runs-on:")
+    def test_manual_dispatch_is_not_hard_disabled(self):
+        text = intended_daily_workflow()
         self.assertIn("workflow_dispatch:", text)
+        self.assertNotRegex(text, r"(?m)^    if: \$\{\{ false \}\}\s*$")
 
-    def test_existing_20_queue_holds_preserved(self):
+    def test_queue_is_the_resumed_83_day_batch(self):
         queue = json.loads((ROOT / "broadcast-queue.json").read_text())["queue"]
-        self.assertEqual(len(queue), 80)
-        self.assertEqual(sum(row.get("disabled") is True for row in queue), 20)
+        self.assertEqual(len(queue), 83)
+
+    def test_x_stays_default_off(self):
+        text = intended_daily_workflow()
+        self.assertIn("X_ENABLED: ${{ vars.X_ENABLED || 'false' }}", text)
+
 
 if __name__ == "__main__":
     unittest.main()

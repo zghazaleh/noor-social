@@ -917,9 +917,11 @@ class XOAuth2MainNoLeakTests(unittest.TestCase):
         """X enabled, refresh rejected: IG still posts, X error logged, exit 1, no leaks."""
         out = Path(tempfile.mkdtemp()) / "rt.new"
         log_path = Path(tempfile.mkdtemp()) / "log.jsonl"
+        ledger_path = Path(tempfile.mkdtemp()) / "x-publish-ledger.jsonl"
         env = {**O2_ENV, "X_REFRESH_TOKEN_OUT_FILE": str(out), "DRY_RUN": "false",
-               "POST_DATE": "2026-12-21", "CARD_BASE_URL": BASE,
-               "IG_ACCESS_TOKEN": "SYNTH_IG", "IG_USER_ID": "SYNTH_IGID", "SKIP_LIVE_CAPTION": "true"}
+               "POST_DATE": "2027-01-10", "CARD_BASE_URL": BASE,
+               "IG_ACCESS_TOKEN": "SYNTH_IG", "IG_USER_ID": "SYNTH_IGID", "SKIP_LIVE_CAPTION": "true",
+               "GITHUB_ACTIONS": "", "X_REQUIRE_DURABLE_RESERVATION": "", "X_REQUIRE_DURABLE_PERSIST": ""}
         refresh_calls = []
 
         def fake_refresh(cfg, post_fn=None, **k):
@@ -931,10 +933,14 @@ class XOAuth2MainNoLeakTests(unittest.TestCase):
             return 200, {"id": "SYNTH_IG_MEDIA"}
 
         def wrapped(**kw):
-            kw.update(head_fn=ok_head, fetch_fn=live_ok(pt.entry_for("2026-12-21")["arabic"]), publish_fn=ig)
+            kw.update(head_fn=ok_head, fetch_fn=live_ok(pt.entry_for("2027-01-10")["arabic"]), publish_fn=ig)
             return real_run(**kw)
         buf = io.StringIO()
-        with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(pt, "LOG", log_path),                 mock.patch.object(pt, "refresh_x_oauth2", fake_refresh),                 mock.patch.object(pt, "run", wrapped),                 contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(pt, "LOG", log_path), \
+                mock.patch.object(pt, "X_LEDGER", ledger_path), \
+                mock.patch.object(pt, "refresh_x_oauth2", fake_refresh), \
+                mock.patch.object(pt, "run", wrapped), \
+                contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
             code = pt.main()
         self.assertEqual(code, 1)
         self.assertEqual(len(refresh_calls), 1)

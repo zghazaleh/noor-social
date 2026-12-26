@@ -18,3 +18,4 @@
 {"reservation_id": "launch-20261222-18", "date": "2027-01-07", "poem_id": "1887", "channel": "x", "status": "posted", "ts": "2026-12-22T15:13:49+00:00", "source": "launch_2026-12-22"}
 {"reservation_id": "launch-20261222-19", "date": "2027-01-08", "poem_id": "249", "channel": "x", "status": "posted", "ts": "2026-12-22T15:13:49+00:00", "source": "launch_2026-12-22"}
 {"reservation_id": "launch-20261222-20", "date": "2027-01-09", "poem_id": "1053", "channel": "x", "status": "posted", "ts": "2026-12-22T15:13:49+00:00", "source": "launch_2026-12-22"}
+{"reservation_id": "external-growth-20261225-57", "date": "2027-01-10", "poem_id": "57", "channel": "x", "status": "posted", "ts": "2026-12-26T11:50:05+00:00", "source": "growth_owner_tap_reconciled_2026-12-26"}

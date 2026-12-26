@@ -9,6 +9,9 @@ name: Daily Instagram Post
 #
 # Images are fetched from https://nooralhikmah.com/cards/{id}.png (not GitHub raw).
 # Captions are queued fields verified against https://nooralhikmah.com/poems/{id}.
+#
+# X cross-posting is OFF unless the repository VARIABLE X_ENABLED is exactly
+# "true" (deliberate cutover). Secrets alone never enable X.
 on:
   # Hold lifted by Zaid on 2026-12-22. 15:30 UTC == 19:30 Asia/Dubai.
   schedule:
@@ -36,6 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -52,18 +57,43 @@ jobs:
             exit 1
           fi
       - name: Post today's verse
+        id: post
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           CARD_BASE_URL: https://nooralhikmah.com/
+          # X is disabled unless the repo variable X_ENABLED is "true".
+          X_ENABLED: ${{ vars.X_ENABLED || 'false' }}
+          # X OAuth 2.0 user context only. OAuth 1.0a is not wired.
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+          X_REFRESH_TOKEN_OUT_FILE: /tmp/x_refresh_token.new
+          # Used by post_today.py ONLY for `gh secret set X_REFRESH_TOKEN` (stdin),
+          # run after refresh and strictly before any X post. Not exposed as GH_TOKEN.
+          X_GH_SECRETS_PAT: ${{ secrets.GH_SECRETS_PAT }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
           POST_DATE: ${{ github.event.inputs.post_date }}
         run: python post_today.py
+      # Defense in depth only: post_today.py saves any rotated X refresh token to
+      # the X_REFRESH_TOKEN secret itself (before posting to X) and scrubs the temp
+      # file. This step just guarantees the temp file never lingers.
+      - name: Scrub X refresh token temp file
+        if: always()
+        run: rm -f /tmp/x_refresh_token.new
+      # always(): if an X failure makes post_today.py exit 1 AFTER Instagram
+      # was posted and logged, the Instagram record must still be committed.
       - name: Commit post log
+        if: ${{ always() && steps.post.outcome != 'skipped' }}
         run: |
           git config user.name "noor-social-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add post-log.jsonl 2>/dev/null || true
+          [ -f post-log.jsonl ] && git add post-log.jsonl
+          [ -f x-publish-ledger.jsonl ] && git add x-publish-ledger.jsonl
           git diff --staged --quiet || git commit -m "log: daily post run $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push || true
+          
+          if ! git push; then
+            echo "::error::git push of post-log.jsonl failed; today's post record is not on the remote. Reconcile post-log.jsonl manually before the next run."
+            exit 1
+          fi
 

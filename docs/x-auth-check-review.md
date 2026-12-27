@@ -182,7 +182,16 @@ fresh authorization.
 Copied: `x_basic_auth`, `resolve_media_id`, and the `gh secret set` argv/stdin
 contract (stricter: no `GH_TOKEN` fallback, minimal subprocess env). Drift is detected by
 `CopyParityTests`, which compare outputs against `post_today.py`, but only when
-`test_x_auth_check.py` is run by hand: `ci.yml` is unchanged and does not run it.
+`ci.yml` job `offline-x-auth-check` runs `python3 -m unittest test_x_auth_check.py -v`
+with checkout `persist-credentials: false` and no explicit secret env. It uses
+the runner's preinstalled `python3`, prints that version, and fails if
+`python3` is unavailable or older than 3.12. It does not run `setup-python`.
+The existing `test` job is unchanged. The suite uses synthetic credentials and
+blocks sockets in the unittest process and in children it starts with the same
+Python patches. That is not OS-level network isolation. Residual CI limits:
+GitHub still injects `GITHUB_TOKEN` into the runner environment, and the
+runner's preinstalled `python3` version is not pinned by this job. CI still
+does not run `scripts/x_auth_check.py` or dispatch the live check.
 
 ## Redirects
 

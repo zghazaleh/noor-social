@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Offline, synthetic tests for scripts/x_auth_check.py and
-.github/workflows/x-auth-check.yml. No real secrets, no network: every socket
-connect and urlopen is blocked for the whole module, and X/GitHub HTTP is
-replaced with a scripted fake. Nothing here performs the live check."""
+.github/workflows/x-auth-check.yml. No real secrets. Socket connect and
+urlopen are blocked in this process; children this module starts reinstall
+the same Python patches. That is not OS-level network isolation. X/GitHub
+HTTP is replaced with a scripted fake. Nothing here performs the live check."""
 from __future__ import annotations
 
 import ast
@@ -36,6 +37,40 @@ def _blocked(*a, **k):
 
 
 _PATCHES = []
+_REAL_SUBPROCESS_RUN = subprocess.run
+
+# Children do not inherit this process's socket patches. Reinstall them
+# before the child runs any test target. This is still not OS isolation.
+_CHILD_BOOTSTRAP = r"""
+import runpy, socket, sys, urllib.request
+
+def _blocked(*a, **k):
+    raise OSError("network blocked in offline child")
+
+socket.socket.connect = _blocked
+socket.socket.connect_ex = _blocked
+socket.create_connection = _blocked
+socket.getaddrinfo = _blocked
+urllib.request.urlopen = _blocked
+script = sys.argv[1]
+sys.argv = sys.argv[1:]
+if script == "-c":
+    exec(compile(sys.argv[1], "<offline-child>", "exec"), {"__name__": "__main__"})
+else:
+    runpy.run_path(script, run_name="__main__")
+"""
+
+
+def run_offline_child(py_args, env, timeout=30):
+    """Start a Python child with the same in-process network block."""
+    return _REAL_SUBPROCESS_RUN(
+        [sys.executable, "-c", _CHILD_BOOTSTRAP, *py_args],
+        capture_output=True, text=True, env=env, timeout=timeout)
+
+
+def _guarded_subprocess_run(argv, *a, **k):
+    cmd = argv[0] if isinstance(argv, (list, tuple)) and argv else argv
+    raise AssertionError(f"unexpected subprocess in offline test: {cmd}")
 
 
 def setUpModule():
@@ -45,6 +80,9 @@ def setUpModule():
         p = mock.patch(target, _blocked)
         p.start()
         _PATCHES.append(p)
+    p = mock.patch("subprocess.run", _guarded_subprocess_run)
+    p.start()
+    _PATCHES.append(p)
 
 
 def tearDownModule():
@@ -292,6 +330,7 @@ class FlowTests(unittest.TestCase, NoLeakMixin):
             ([(401, bodies)], "refresh_http_401"),
             ([(500, b"not json " + secretish.encode())], "refresh_http_500"),
             ([tok_ok(), (403, bodies)], "identity_http_403"),
+            ([tok_ok(), ME_OK, (403, bodies)], "media_http_403"),
             ([tok_ok(), ME_OK, (400, bodies)], "media_http_400"),
             ([("200 " + secretish, bodies)], "refresh_http_unknown"),
         ]
@@ -427,6 +466,11 @@ class FlowTests(unittest.TestCase, NoLeakMixin):
             [tok_ok(), (200, {"data": {"id": "42", "username": "someoneelse"}})],
             [tok_ok(), (401, {"detail": BODY_MARK, "scope": SCOPE_STR})],
             [tok_ok(), ME_OK, (403, {"detail": BODY_MARK})],
+            [tok_ok(), ME_OK, (403, {
+                "type": "https://api.x.com/2/problems/missing-scopes",
+                "title": BODY_MARK, "detail": BODY_MARK,
+                "missing_scopes": ["media"],
+            })],
             [(400, {"error": "invalid_scope", "error_description": SCOPE_STR})],
             [TimeoutError(SCOPE_STR)],
         ]
@@ -455,6 +499,291 @@ class FlowTests(unittest.TestCase, NoLeakMixin):
         self.assertIn("unexpected:ValueError", out.getvalue())
         self.assertNotIn("Traceback", out.getvalue())
         self.assertNoLeak(out.getvalue())
+
+
+MISSING_SCOPES_TYPE = "https://api.x.com/2/problems/missing-scopes"
+MEDIA_403_SPECIFIC = "media_http_403_missing_media_scope"
+MEDIA_403_GENERIC = "media_http_403"
+
+
+def missing_scopes_body(scopes, **extra):
+    body = {
+        "type": MISSING_SCOPES_TYPE,
+        "title": BODY_MARK,
+        "detail": BODY_MARK + " " + SCOPE_STR,
+        "status": 403,
+        "missing_scopes": scopes,
+        "access_token": ACCESS,
+        "refresh_token": NEW_RT,
+        "scope": SCOPE_STR,
+    }
+    body.update(extra)
+    return body
+
+
+class Media403ClassifierTests(unittest.TestCase, NoLeakMixin):
+    """Synthetic media-upload 403 bodies only. No network, no real credentials."""
+
+    def _run_media_403(self, payload):
+        rc, out, http, events, persisted = run(
+            base_env(CHECK_MEDIA="true"), [tok_ok(), ME_OK, (403, payload)])
+        rec = last_rec(out)
+        return rc, out, http, events, persisted, rec
+
+    def _assert_fixed_fail(self, out, rec, reason):
+        self.assertEqual(rec["reason"], reason)
+        self.assertIn(reason, (MEDIA_403_GENERIC, MEDIA_403_SPECIFIC))
+        self.assertEqual(rec["media"], "failed")
+        self.assertEqual(rec["identity"], "ok")
+        self.assertTrue(rec["persisted"])
+        self.assertNotIn("missing_scopes", out)
+        self.assertNotIn("missing-scopes", out)
+        self.assertNotIn(MISSING_SCOPES_TYPE, out)
+        self.assertNotIn("client-forbidden", out)
+        self.assertNotIn("unsupported-authentication", out)
+        self.assertNotIn("not-authorized-for-resource", out)
+        self.assertNotIn("media.write", out)
+        self.assertNoLeak(out)
+
+    def test_classifier_accepts_only_media_family_lists(self):
+        cases = [
+            (missing_scopes_body(["media"]), MEDIA_403_SPECIFIC),
+            (missing_scopes_body(["media.write"]), MEDIA_403_SPECIFIC),
+            (missing_scopes_body(["media", "media.write"]), MEDIA_403_SPECIFIC),
+            (missing_scopes_body(["media.write", "media"]), MEDIA_403_SPECIFIC),
+            (missing_scopes_body(["media", "media"]), MEDIA_403_SPECIFIC),
+            (json.dumps(missing_scopes_body(["media"])).encode(), MEDIA_403_SPECIFIC),
+        ]
+        for payload, want in cases:
+            raw = payload if isinstance(payload, (bytes, bytearray)) else json.dumps(payload).encode()
+            self.assertEqual(xc.classify_media_http_403(raw), want, payload)
+
+    def test_classifier_rejects_malformed_and_malicious_shapes(self):
+        generic_payloads = [
+            None,
+            "not-bytes",
+            403,
+            b"",
+            b"not json " + BODY_MARK.encode(),
+            b"\xff\xfe" + BODY_MARK.encode(),
+            b"[]",
+            b'"' + BODY_MARK.encode() + b'"',
+            b"null",
+            {"detail": BODY_MARK},
+            missing_scopes_body([]),
+            missing_scopes_body(["tweet.write"]),
+            missing_scopes_body(["users.read"]),
+            missing_scopes_body(["media", "users.read"]),
+            missing_scopes_body(["media.write", "tweet.read"]),
+            missing_scopes_body(["Media"]),
+            missing_scopes_body([" media"]),
+            missing_scopes_body(["media "]),
+            missing_scopes_body(["media\n"]),
+            missing_scopes_body(["media.write "]),
+            missing_scopes_body([ACCESS]),
+            missing_scopes_body([BODY_MARK]),
+            missing_scopes_body([1]),
+            missing_scopes_body([None]),
+            missing_scopes_body([True]),
+            missing_scopes_body([["media"]]),
+            missing_scopes_body([{"scope": "media"}]),
+            missing_scopes_body("media"),
+            missing_scopes_body({"0": "media"}),
+            {"type": MISSING_SCOPES_TYPE, "detail": BODY_MARK},
+            {"type": MISSING_SCOPES_TYPE, "missing_scopes": None, "detail": BODY_MARK},
+            {"type": MISSING_SCOPES_TYPE + "/", "missing_scopes": ["media"], "detail": BODY_MARK},
+            {"type": "https://api.twitter.com/2/problems/missing-scopes",
+             "missing_scopes": ["media"], "detail": BODY_MARK},
+            {"type": "https://api.x.com/2/problems/missing-scopes ",
+             "missing_scopes": ["media"], "detail": BODY_MARK},
+            {"type": "HTTPS://API.X.COM/2/problems/missing-scopes",
+             "missing_scopes": ["media"], "detail": BODY_MARK},
+            {"type": ["https://api.x.com/2/problems/missing-scopes"],
+             "missing_scopes": ["media"], "detail": BODY_MARK},
+            {"type": "https://api.x.com/2/problems/client-forbidden",
+             "missing_scopes": ["media"], "detail": BODY_MARK, "reason": BODY_MARK},
+            {"type": "https://api.x.com/2/problems/unsupported-authentication",
+             "provided_auth_type": BODY_MARK, "supported_auth_types": [BODY_MARK],
+             "detail": BODY_MARK},
+            {"type": "https://api.x.com/2/problems/not-authorized-for-resource",
+             "detail": "client IP not allowed: 203.0.113.9 " + BODY_MARK},
+            {"type": "about:blank", "title": "Forbidden",
+             "detail": "missing media.write " + BODY_MARK, "missing_scopes": ["media"]},
+            {"title": BODY_MARK, "detail": "Your credentials do not allow access to this resource",
+             "missing_scopes": ["media"]},
+        ]
+        for payload in generic_payloads:
+            raw = json.dumps(payload).encode() if isinstance(payload, dict) else payload
+            self.assertEqual(xc.classify_media_http_403(raw), MEDIA_403_GENERIC, payload)
+
+    def test_media_403_specific_reason_and_no_leak(self):
+        for scopes in (["media"], ["media.write"], ["media", "media.write"]):
+            rc, out, http, events, persisted, rec = self._run_media_403(missing_scopes_body(scopes))
+            self.assertEqual(rc, 1)
+            self._assert_fixed_fail(out, rec, MEDIA_403_SPECIFIC)
+            self.assertEqual(len(http.calls), 3)
+            self.assertEqual(http.calls[-1][0:2], ("POST", xc.X_MEDIA_URL))
+            self.assertEqual(persisted, [NEW_RT])
+            self.assertEqual(events.count(("persist",)), 1)
+            self.assertEqual([e for e in events if e[0] == "http"].__len__(), 3)
+
+    def test_media_403_generic_for_other_and_malicious_bodies(self):
+        payloads = [
+            {"detail": BODY_MARK},
+            missing_scopes_body(["tweet.write"]),
+            missing_scopes_body(["media", "offline.access"]),
+            missing_scopes_body([]),
+            missing_scopes_body("media"),
+            {"type": MISSING_SCOPES_TYPE, "title": BODY_MARK, "detail": BODY_MARK},
+            {"type": "https://api.x.com/2/problems/client-forbidden",
+             "detail": BODY_MARK, "registration_url": "https://example.invalid/" + BODY_MARK},
+            {"type": "https://api.x.com/2/problems/not-authorized-for-resource",
+             "detail": "client IP not allowed: 203.0.113.9"},
+            {"type": "about:blank", "detail": "missing media.write " + BODY_MARK},
+            b"<html>" + BODY_MARK.encode() + b" missing-scopes media.write</html>",
+            b'{"type":"' + MISSING_SCOPES_TYPE.encode() + b'","missing_scopes":["media"]',
+        ]
+        for payload in payloads:
+            rc, out, http, _, persisted, rec = self._run_media_403(payload)
+            self.assertEqual((rc, len(http.calls), persisted), (1, 3, [NEW_RT]), payload)
+            self._assert_fixed_fail(out, rec, MEDIA_403_GENERIC)
+            self.assertNotIn("203.0.113.9", out)
+            self.assertNotIn("example.invalid", out)
+            self.assertNotIn("tweet.write", out)
+            self.assertNotIn("<html>", out)
+
+    def test_classifier_not_used_for_non_403_or_identity(self):
+        body = missing_scopes_body(["media"])
+        cases = [
+            ([tok_ok(), (403, body)], "identity_http_403", 2, "not_run"),
+            ([tok_ok(), ME_OK, (401, body)], "media_http_401", 3, "failed"),
+            ([tok_ok(), ME_OK, (400, body)], "media_http_400", 3, "failed"),
+            ([tok_ok(), ME_OK, (429, body)], "media_http_429", 3, "failed"),
+            ([tok_ok(), ME_OK, (500, body)], "media_http_500", 3, "failed"),
+            ([(403, {"type": MISSING_SCOPES_TYPE, "missing_scopes": ["media"],
+                     "detail": BODY_MARK})], "refresh_http_403", 1, "not_run"),
+        ]
+        for script, reason, n_calls, media in cases:
+            rc, out, http, _, persisted = run(base_env(CHECK_MEDIA="true"), script)
+            rec = last_rec(out)
+            self.assertEqual((rc, rec["reason"], rec["media"], len(http.calls)),
+                             (1, reason, media, n_calls), reason)
+            self.assertNotEqual(rec["reason"], MEDIA_403_SPECIFIC)
+            self.assertNotIn("missing_scopes", out)
+            self.assertNotIn(MISSING_SCOPES_TYPE, out)
+            self.assertNoLeak(out)
+            if reason.startswith("refresh_"):
+                self.assertEqual(persisted, [])
+                self.assertEqual(rec["identity"], "not_run")
+
+    def test_media_403_does_not_retry_or_add_calls(self):
+        rc, out, http, events, persisted, rec = self._run_media_403(
+            missing_scopes_body(["media.write"]))
+        self.assertEqual(rc, 1)
+        self.assertEqual(rec["reason"], MEDIA_403_SPECIFIC)
+        self.assertEqual([c[1] for c in http.calls],
+                         [xc.X_TOKEN_URL, xc.X_ME_URL, xc.X_MEDIA_URL])
+        self.assertEqual(len(http.calls), 3)
+        self.assertEqual(events, [("http", "POST", xc.X_TOKEN_URL), ("persist",),
+                                  ("http", "GET", xc.X_ME_URL),
+                                  ("http", "POST", xc.X_MEDIA_URL)])
+        self.assertEqual(persisted, [NEW_RT])
+        self._assert_fixed_fail(out, rec, MEDIA_403_SPECIFIC)
+
+    def test_injected_reason_and_headers_never_emitted(self):
+        payload = missing_scopes_body(
+            ["media"],
+            reason=ACCESS,
+            authorization="Bearer " + ACCESS,
+            **{"x-request-id": BODY_MARK, "www-authenticate": "Bearer " + ACCESS},
+        )
+        rc, out, http, _, _, rec = self._run_media_403(payload)
+        self.assertEqual((rc, rec["reason"], len(http.calls)), (1, MEDIA_403_SPECIFIC, 3))
+        self.assertNotIn("x-request-id", out)
+        self.assertNotIn("www-authenticate", out)
+        self.assertNotIn("authorization", out.lower())
+        self._assert_fixed_fail(out, rec, MEDIA_403_SPECIFIC)
+
+    def _assert_generic_media_403_body(self, raw):
+        try:
+            reason = xc.classify_media_http_403(raw)
+        except Exception as exc:  # pragma: no cover - audit requires no raise
+            self.fail(f"classifier raised {type(exc).__name__}")
+        self.assertEqual(reason, MEDIA_403_GENERIC)
+        rc, out, http, _, persisted, rec = self._run_media_403(raw)
+        self.assertEqual((rc, rec["reason"], len(http.calls), persisted),
+                         (1, MEDIA_403_GENERIC, 3, [NEW_RT]))
+        self._assert_fixed_fail(out, rec, MEDIA_403_GENERIC)
+        self.assertNotIn("duplicate_json_key", out)
+        self.assertNotIn("RecursionError", out)
+        self.assertNotIn("BODYMARKER_d3f4", out)
+
+    def test_duplicate_json_keys_are_generic_403(self):
+        specific_tail = (
+            '"type":"https://api.x.com/2/problems/missing-scopes",'
+            '"missing_scopes":["media"],"detail":"' + BODY_MARK + '"'
+        )
+        cases = [
+            b'{"type":"https://api.x.com/2/problems/client-forbidden",' + specific_tail.encode() + b"}",
+            b'{"type":"https://api.x.com/2/problems/missing-scopes","missing_scopes":["tweet.write"],'
+            b'"missing_scopes":["media"],"detail":"' + BODY_MARK.encode() + b'"}',
+            b'{"type":"https://api.x.com/2/problems/missing-scopes","type":"https://api.x.com/2/problems/missing-scopes",'
+            b'"missing_scopes":["media"],"detail":"' + BODY_MARK.encode() + b'"}',
+            b'{"type":"https://api.x.com/2/problems/missing-scopes","missing_scopes":["media"],'
+            b'"detail":"' + BODY_MARK.encode() + b'","detail":"other"}',
+            b'{"\\u0074ype":"https://api.x.com/2/problems/client-forbidden",' + specific_tail.encode() + b"}",
+            b'{"outer":{"k":1,"k":2},"type":"https://api.x.com/2/problems/missing-scopes",'
+            b'"missing_scopes":["media"],"detail":"' + BODY_MARK.encode() + b'"}',
+        ]
+        for raw in cases:
+            self._assert_generic_media_403_body(raw)
+
+    def test_pathological_nesting_is_generic_403_without_raise(self):
+        nested_arr = b"[" * 10000 + b"]" * 10000
+        nested_obj = b'{"a":' * 10000 + b"1" + b"}" * 10000
+        prefix = (b'{"type":"https://api.x.com/2/problems/missing-scopes",'
+                  b'"missing_scopes":["media"],"detail":"' + BODY_MARK.encode() + b'","x":')
+        for raw in (nested_arr, nested_obj, prefix + nested_arr + b"}", prefix + nested_obj + b"}"):
+            self._assert_generic_media_403_body(raw)
+
+    def test_malformed_bodies_are_generic_403_without_raise(self):
+        cases = [
+            b"",
+            b"{",
+            b'{"type":',
+            b"{'type':'https://api.x.com/2/problems/missing-scopes'}",
+            b'{"type":"https://api.x.com/2/problems/missing-scopes","missing_scopes":["media"],}',
+            b"\xff\xfe{" + BODY_MARK.encode(),
+            b'["https://api.x.com/2/problems/missing-scopes"]',
+            b"null",
+            b"true",
+            BODY_MARK.encode(),
+        ]
+        for raw in cases:
+            self._assert_generic_media_403_body(raw)
+
+    def test_non_json_nan_and_infinities_are_generic_403(self):
+        type_uri = MISSING_SCOPES_TYPE
+        matching = (
+            '"type":"' + type_uri + '","missing_scopes":["media"],'
+            '"detail":"' + BODY_MARK + '"'
+        )
+        cases = [
+            ("{" + matching + ',"status":NaN}').encode(),
+            ("{" + matching + ',"status":Infinity}').encode(),
+            ("{" + matching + ',"status":-Infinity}').encode(),
+            ("{" + matching + ',"extra":[NaN]}').encode(),
+            ("{" + matching + ',"extra":{"n":Infinity}}').encode(),
+            ("{" + matching + ',"extra":{"n":-Infinity}}').encode(),
+        ]
+        for raw in cases:
+            self._assert_generic_media_403_body(raw)
+            rc, out, http, _, persisted, rec = self._run_media_403(raw)
+            self.assertEqual((rc, rec["reason"], len(http.calls), persisted),
+                             (1, MEDIA_403_GENERIC, 3, [NEW_RT]))
+            self.assertNotIn("NaN", out)
+            self.assertNotIn("Infinity", out)
+            self.assertNotIn("non_json_constant", out)
 
 
 class NoPostTests(unittest.TestCase):
@@ -489,12 +818,32 @@ class NoPostTests(unittest.TestCase):
 
     def test_bare_execution_has_no_side_effects(self):
         env = {"PATH": os.environ.get("PATH", "")}
-        r = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, env=env, timeout=30)
+        r = run_offline_child([str(SCRIPT)], env)
         self.assertEqual(r.returncode, 2)
         self.assertIn("unknown_mode", r.stdout)
-        r = subprocess.run([sys.executable, str(SCRIPT), "gate"], capture_output=True, text=True, env=env, timeout=30)
+        r = run_offline_child([str(SCRIPT), "gate"], env)
         self.assertEqual(r.returncode, 0)
         self.assertIn("nothing_requested", r.stdout)
+
+    def test_offline_children_cannot_use_network(self):
+        env = {"PATH": os.environ.get("PATH", "")}
+        probe = "import urllib.request; urllib.request.urlopen('https://example.invalid')"
+        r = run_offline_child(["-c", probe], env)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("network blocked in offline child", r.stderr)
+        # Bare and gate children receive only PATH, so they cannot inherit a
+        # runner GITHUB_TOKEN, and those modes never call HTTP or gh.
+        src = SCRIPT.read_text()
+        self.assertIn('if mode == "gate":', src)
+        self.assertIn("Reads ONLY the two input vars.", src)
+        self.assertNotIn("GITHUB_TOKEN", env)
+        self.assertNotIn("GH_TOKEN", env)
+
+    def test_persist_paths_do_not_spawn_gh(self):
+        with self.assertRaises(AssertionError):
+            subprocess.run(["gh", "secret", "set", "X_REFRESH_TOKEN"])
+        self.assertEqual(xc.gh_secret_persist(NEW_RT, base_env(), which=lambda n: None),
+                         (False, "missing_gh_binary"))
 
     def test_no_repo_log_files_written(self):
         paths = [p for p in (ROOT / "post-log.jsonl", ROOT / "x-publish-ledger.jsonl") if p.exists()]
@@ -948,7 +1297,8 @@ class RedirectTests(unittest.TestCase, NoLeakMixin):
     def test_docstring_no_longer_claims_ci(self):
         src = SCRIPT.read_text()
         self.assertNotIn("drift fails CI", src)
-        self.assertIn("ci.yml does NOT run it", src)
+        self.assertIn("ci.yml runs that offline suite in a", src)
+        self.assertIn("separate job; it does not run this live check", src)
 
 
 
@@ -1028,8 +1378,25 @@ class WorkflowShapeTests(unittest.TestCase):
 
     def test_ci_does_not_run_live_check(self):
         ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
-        self.assertNotIn("x_auth_check.py", ci)
-        self.assertNotIn("x-auth-check", ci)
+        self.assertIn("  test:\n", ci)
+        self.assertIn("  offline-x-auth-check:\n", ci)
+        existing, offline = ci.split("  offline-x-auth-check:\n", 1)
+        self.assertNotIn("test_x_auth_check.py", existing)
+        self.assertNotIn("scripts/x_auth_check.py", ci)
+        self.assertNotIn("x-auth-check.yml", ci)
+        self.assertIn("persist-credentials: false", offline)
+        self.assertIn("python3 -m unittest test_x_auth_check.py -v", offline)
+        self.assertNotIn("setup-python", offline)
+        self.assertIn("python3 --version", offline)
+        self.assertIn("v >= (3, 12)", offline)
+        self.assertIn("python3 unavailable", offline)
+        self.assertNotIn("secrets.", offline)
+        self.assertNotIn("github.token", offline)
+        self.assertNotIn("X_CLIENT_ID", offline)
+        self.assertNotIn("X_REFRESH_TOKEN", offline)
+        self.assertNotIn("no secrets", offline.lower())
+        self.assertIn("GITHUB_TOKEN", ci)
+        self.assertIn("not OS-level network isolation", ci)
 
     def test_non_atomic_warning_documented(self):
         self.assertIn("NOT atomic", self.text)

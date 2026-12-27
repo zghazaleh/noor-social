@@ -6,7 +6,8 @@ Run only by .github/workflows/x-auth-check.yml (workflow_dispatch only).
 Python 3 standard library only. Deliberately does NOT import post_today.py:
 the few helpers it needs are copied below (see "Copied from post_today.py").
 test_x_auth_check.py (CopyParityTests) compares the copies with post_today.py;
-drift is caught only when that file is run. ci.yml does NOT run it.
+drift is caught when that file is run. ci.yml runs that offline suite in a
+separate job; it does not run this live check.
 
 Modes (argv[1]):
   gate        Validate inputs only. Reads no secrets, makes no network call.
@@ -35,6 +36,12 @@ no Instagram/Facebook code, URL or secret here.
 Output: one line per mode, "X_AUTH_CHECK " + JSON of fixed, sanitised fields,
 plus a "::error::<reason_code>" line on failure. No token, secret,
 Authorization header, response body or exception message is ever printed.
+On media HTTP 403 only, a documented missing-scopes body whose missing_scopes
+list is solely media and/or media.write yields the fixed reason
+media_http_403_missing_media_scope; every other media 403 stays media_http_403.
+Duplicate JSON keys, pathological nesting, NaN/Infinity constants and malformed
+bodies are generic. The body, type URI, scope list and other server strings
+are never logged.
 """
 from __future__ import annotations
 
@@ -68,6 +75,11 @@ HTTP_TIMEOUT = 30
 REASON_RE = re.compile(r"[A-Za-z0-9_:.\-]{1,80}")
 USERNAME_RE = re.compile(r"[A-Za-z0-9_]{1,15}")
 USER_ID_RE = re.compile(r"[0-9]{1,25}")
+# Exact documented problem type. Classification never copies this URI to output.
+MISSING_SCOPES_TYPE = "https://api.x.com/2/problems/missing-scopes"
+MEDIA_SCOPE_FAMILY = frozenset({"media", "media.write"})
+MEDIA_HTTP_403 = "media_http_403"
+MEDIA_HTTP_403_MISSING_MEDIA_SCOPE = "media_http_403_missing_media_scope"
 
 
 class Interrupted(BaseException):
@@ -200,6 +212,57 @@ def _json(raw: bytes):
     except Exception:
         return None
     return v if isinstance(v, dict) else None
+
+
+def _json_object_no_duplicate_keys(raw):
+    """Parse a JSON object, rejecting duplicate keys at any object level.
+
+    json.loads keeps the last duplicate key, which would make a 403 body
+    ambiguous. json.loads also accepts NaN, Infinity and -Infinity, which are
+    not JSON. Any parse error, including RecursionError from deep nesting,
+    returns None so the caller can fail closed to the generic status reason.
+    """
+    def no_dupes(pairs):
+        out = {}
+        for key, value in pairs:
+            if key in out:
+                raise ValueError("duplicate_json_key")
+            out[key] = value
+        return out
+
+    def reject_non_json_constant(name):
+        raise ValueError("non_json_constant")
+
+    try:
+        if not isinstance(raw, (bytes, bytearray)):
+            return None
+        v = json.loads(raw.decode("utf-8"), object_pairs_hook=no_dupes,
+                       parse_constant=reject_non_json_constant)
+    except Exception:
+        return None
+    return v if isinstance(v, dict) else None
+
+
+def classify_media_http_403(raw) -> str:
+    """Map a media-upload HTTP 403 body to a fixed reason. Never returns body text.
+
+    Specific reason only when type is the exact documented missing-scopes URI
+    and missing_scopes is a non-empty list of strings drawn only from
+    {media, media.write}. Duplicate keys, deep nesting, NaN/Infinity constants,
+    malformed JSON and any other shape keep the generic status reason.
+    """
+    payload = _json_object_no_duplicate_keys(raw)
+    if payload is None:
+        return MEDIA_HTTP_403
+    if payload.get("type") != MISSING_SCOPES_TYPE:
+        return MEDIA_HTTP_403
+    missing = payload.get("missing_scopes")
+    if not isinstance(missing, list) or not missing:
+        return MEDIA_HTTP_403
+    for item in missing:
+        if not isinstance(item, str) or item not in MEDIA_SCOPE_FAMILY:
+            return MEDIA_HTTP_403
+    return MEDIA_HTTP_403_MISSING_MEDIA_SCOPE
 
 
 # --- Copied from post_today.py (pinned by test_x_auth_check.CopyParityTests) --
@@ -565,7 +628,10 @@ def run_check(env: dict, *, http=http_request, persist=None, out=None, which=Non
     except Exception as exc:
         rec["media"] = "failed"; return done("fail", f"media_request_failed:{type(exc).__name__}")
     if st not in (200, 201):
-        rec["media"] = "failed"; return done("fail", f"media_http_{_status(st)}")
+        rec["media"] = "failed"
+        if isinstance(st, int) and not isinstance(st, bool) and st == 403:
+            return done("fail", classify_media_http_403(raw))
+        return done("fail", f"media_http_{_status(st)}")
     j = _json(raw)
     if j is None:
         rec["media"] = "failed"; return done("fail", "media_invalid_json")

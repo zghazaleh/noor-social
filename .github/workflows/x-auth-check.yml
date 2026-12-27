@@ -1,0 +1,103 @@
+name: X auth check (manual, non-posting)
+
+# One-time manual check that the saved X OAuth 2.0 credentials still work.
+# NEVER posts to X, Instagram or Facebook. No schedule/push/PR trigger.
+#
+# What a run CHANGES (read before dispatching):
+#   * X rotates the single-use refresh token; the new one is saved to the
+#     X_REFRESH_TOKEN repository secret (via GH_SECRETS_PAT) before any other
+#     X call. If that save fails, X posting needs a fresh authorization.
+#   * check_media=true stores one 1x1 PNG on X (not attached to any post).
+#   * The rotated token is saved only on HTTP 200. On a non-200 that still
+#     carries a refresh_token (reason refresh_non_200_with_refresh_token), the
+#     stored X_REFRESH_TOKEN is NOT changed: do not rerun; treat the saved
+#     token as possibly spent and re-authorize X if it no longer works.
+#
+# Preconditions enforced by scripts/x_auth_check.py guard-pre (fail closed):
+#   * repository variable X_ENABLED is not "true"
+#   * first attempt only (re-runs refused)
+#   * outside 14:30-18:30 UTC (daily post is 15:30 UTC / 19:30 Dubai)
+#   * no other daily-post or x-auth-check run is queued, pending, running,
+#     or finished after this run was queued. GitHub reads repository secrets
+#     when a run is queued, so such a run could hold a stale refresh token.
+#
+# The guard is NOT atomic: a run queued after guard-pre but before the rotated
+# token is saved holds the OLD refresh token, and nothing can prevent that
+# enqueue. guard-post detects such runs and fails the job. Keep X_ENABLED off
+# during the check and until every run it flags has finished or been
+# cancelled, and never re-run old daily-post runs. See docs/x-auth-check-review.md.
+#
+# BEFORE DISPATCH a person must open the Actions tab and confirm there is no
+# pending, queued or running daily-post or x-auth-check run. GitHub's default
+# concurrency cancels an existing PENDING run in this group when a newer run
+# is queued, so dispatching this while a daily-post run is pending would
+# cancel that daily post before any guard step of this job can run.
+on:
+  workflow_dispatch:
+    inputs:
+      check_identity:
+        description: "Refresh once, save the rotated token, then read @ account identity"
+        type: boolean
+        default: false
+      check_media:
+        description: "Also upload one tiny PNG (no post). Requires check_identity"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read # guard only: list daily-post / x-auth-check runs (read-only)
+
+# Exactly the daily poster's group: never overlaps a daily run.
+concurrency:
+  group: daily-post
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # main only: a dispatch on another branch/tag is skipped (guardrail, not a
+    # security boundary: a branch can edit its own copy of this file).
+    if: ${{ github.ref == 'refs/heads/main' && (inputs.check_identity || inputs.check_media) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate inputs (no secrets, no network)
+        id: gate
+        env:
+          CHECK_IDENTITY: ${{ inputs.check_identity }}
+          CHECK_MEDIA: ${{ inputs.check_media }}
+        run: python3 scripts/x_auth_check.py gate
+      - name: Guard - X disabled and no other token consumers (GitHub API read only)
+        id: guard
+        if: ${{ steps.gate.outputs.proceed == 'true' }}
+        env:
+          GUARD_GITHUB_TOKEN: ${{ github.token }}
+          X_ENABLED_SNAPSHOT: ${{ vars.X_ENABLED || 'false' }}
+        run: python3 scripts/x_auth_check.py guard-pre
+      - name: Check X auth (refresh, persist, identity, optional media; never posts)
+        id: check
+        if: ${{ steps.guard.outputs.ok == 'true' }}
+        timeout-minutes: 5
+        env:
+          CHECK_IDENTITY: ${{ inputs.check_identity }}
+          CHECK_MEDIA: ${{ inputs.check_media }}
+          X_AUTH_GUARD_PASSED: ${{ steps.guard.outputs.ok }}
+          X_ENABLED_SNAPSHOT: ${{ vars.X_ENABLED || 'false' }}
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+          # Used ONLY for `gh secret set X_REFRESH_TOKEN` (value on stdin).
+          X_GH_SECRETS_PAT: ${{ secrets.GH_SECRETS_PAT }}
+        run: python3 scripts/x_auth_check.py check
+      - name: Guard - report runs queued during the check (may hold the old token)
+        if: ${{ always() && steps.check.outcome != 'skipped' }}
+        env:
+          GUARD_GITHUB_TOKEN: ${{ github.token }}
+          X_ENABLED_SNAPSHOT: ${{ vars.X_ENABLED || 'false' }}
+        run: python3 scripts/x_auth_check.py guard-post
+      - name: Scrub temp token file (defense in depth; the script writes none)
+        if: always()
+        run: rm -f /tmp/x_refresh_token.new

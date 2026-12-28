@@ -917,6 +917,7 @@ class XOAuth2MainNoLeakTests(unittest.TestCase):
     def test_main_refresh_failure_is_nonzero_and_leaks_nothing(self):
         out = Path(tempfile.mkdtemp()) / "rt.new"
         log_path = Path(tempfile.mkdtemp()) / "log.jsonl"
+        log_path.write_text("", encoding="utf-8")
         env = {**O2_ENV, "X_REFRESH_TOKEN_OUT_FILE": str(out), "DRY_RUN": "true",
                "POST_DATE": "2026-12-21", "CARD_BASE_URL": BASE}
         buf = io.StringIO()
@@ -935,6 +936,7 @@ class XOAuth2MainNoLeakTests(unittest.TestCase):
         """X enabled, refresh rejected: IG still posts, X error logged, exit 1, no leaks."""
         out = Path(tempfile.mkdtemp()) / "rt.new"
         log_path = Path(tempfile.mkdtemp()) / "log.jsonl"
+        log_path.write_text("", encoding="utf-8")
         ledger_path = Path(tempfile.mkdtemp()) / "x-publish-ledger.jsonl"
         env = {**O2_ENV, "X_REFRESH_TOKEN_OUT_FILE": str(out), "DRY_RUN": "false",
                "POST_DATE": "2027-01-10", "CARD_BASE_URL": BASE,
@@ -1075,6 +1077,7 @@ class _Rev2Base(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.out = self.tmp / "x_refresh_token.new"
         self.logp = self.tmp / "post-log.jsonl"
+        self.logp.write_text("", encoding="utf-8")
         self.ledgerp = self.tmp / "x-publish-ledger.jsonl"
         for attr, val in (("LOG", self.logp), ("X_LEDGER", self.ledgerp)):
             p = mock.patch.object(pt, attr, val)
@@ -1178,6 +1181,7 @@ class Rev2DisabledMatchesMainTests(_Rev2Base):
         results = []
         for mod in (main_pt, pt):
             lp = Path(tempfile.mkdtemp()) / "log.jsonl"
+            lp.write_text("", encoding="utf-8")
             ev = []
             fake = _FakeRequests(ev)
             ig_calls = []
@@ -2217,7 +2221,6 @@ class InstagramQueueDateIdempotencyTests(unittest.TestCase):
             {"date": self.TARGET, "status": "posted", "channel": "x", "poem_id": self.POEM_ID},
             {"date": self.TARGET, "status": "posted", "channel": "facebook", "poem_id": self.POEM_ID},
             {"date": self.TARGET, "status": "error", "poem_id": self.POEM_ID},
-            "not-json",
         )
         self.assertIsNone(pt.ig_already_posted(self.TARGET, self.logp))
 
@@ -2241,7 +2244,8 @@ class InstagramQueueDateIdempotencyTests(unittest.TestCase):
 
     def test_dec26_duplicate_second_publish_is_skipped(self):
         """Reproduce the Labid 2026-12-26 double-post; second publish must skip."""
-        # First publish (delayed 25 Dec schedule that crossed Dubai midnight).
+        # First publish: delayed 25 Dec schedule that actually started after
+        # Dubai midnight, so it selected queue date 2026-12-26.
         code1, calls1 = self._run()
         self.assertEqual(code1, 0)
         self.assertEqual(calls1["n"], 1)
@@ -2276,8 +2280,9 @@ class InstagramQueueDateIdempotencyTests(unittest.TestCase):
         )
 
     def test_delayed_run_crossing_midnight_does_not_republish(self):
-        """Delayed run lands on next Dubai date that was already posted → skip."""
-        # Prior delayed run already published tomorrow's queue date.
+        """A run that starts after Dubai midnight still selects the new date.
+        Skipping is what stops a second publish of a date already posted."""
+        # Prior delayed run already published this Dubai queue date.
         self._append({
             "date": self.TARGET, "status": "posted", "poet": self.POET,
             "poem_id": self.POEM_ID, "media_id": "18126610481287350",
@@ -2291,8 +2296,10 @@ class InstagramQueueDateIdempotencyTests(unittest.TestCase):
         ))
 
     def test_target_pinned_when_clock_crosses_dubai_midnight_mid_run(self):
-        """main() selects the Dubai date once; a mid-run clock rollover must not
-        change the target or cause a second selection of the next date."""
+        """Pinning helps only a run that starts before Dubai midnight and
+        finishes after: main() selects the date once, so the in-flight run
+        keeps the start date. A later run that starts after midnight still
+        selects the new Dubai date; already-posted skip stops a duplicate."""
         before = datetime(2026, 12, 26, 23, 55, tzinfo=pt.DUBAI)
         after = datetime(2026, 12, 27, 0, 5, tzinfo=pt.DUBAI)
         clock = {"now": before}
@@ -2373,6 +2380,100 @@ class InstagramQueueDateIdempotencyTests(unittest.TestCase):
         )
         self.assertEqual(code, 0)
         self.assertEqual(called["n"], 0)
+
+    def _assert_fail_closed_no_publish(self, code, called):
+        self.assertEqual(code, 1)
+        self.assertEqual(called["n"], 0, "Instagram must not publish when the log cannot be trusted")
+
+    def test_missing_post_log_fail_closed_no_publish(self):
+        self.logp.unlink()
+        self.assertFalse(self.logp.exists())
+        with self.assertRaises(pt.InstagramPostLogError):
+            pt.ig_already_posted(self.TARGET, self.logp)
+        code, called = self._run()
+        self._assert_fail_closed_no_publish(code, called)
+
+    def test_unreadable_post_log_fail_closed_no_publish(self):
+        self.logp.write_text(
+            json.dumps({
+                "date": self.TARGET, "status": "posted",
+                "poem_id": self.POEM_ID, "poet": self.POET,
+            }) + "\n",
+            encoding="utf-8",
+        )
+        self.logp.chmod(0o000)
+        self.addCleanup(lambda: self.logp.exists() and self.logp.chmod(0o644))
+        with self.assertRaises(pt.InstagramPostLogError):
+            pt.ig_already_posted(self.TARGET, self.logp)
+        code, called = self._run()
+        self._assert_fail_closed_no_publish(code, called)
+
+    def test_unparseable_line_fail_closed_no_publish(self):
+        self.logp.write_text(
+            json.dumps({
+                "date": "2026-12-25", "status": "dry_run", "poem_id": "8",
+            }) + "\n"
+            + "{this is not json\n"
+            + json.dumps({
+                "date": self.TARGET, "status": "posted",
+                "poem_id": self.POEM_ID, "poet": self.POET,
+            }) + "\n",
+            encoding="utf-8",
+        )
+        with self.assertRaises(pt.InstagramPostLogError):
+            pt.ig_already_posted(self.TARGET, self.logp)
+        code, called = self._run()
+        self._assert_fail_closed_no_publish(code, called)
+
+    def test_run_starting_after_midnight_selects_new_dubai_date(self):
+        """A delayed job that starts after Dubai midnight picks the new date.
+        Pinning does not keep yesterday's queue row. The already-posted skip
+        is what stops a later same-date run from publishing again."""
+        after = datetime(2026, 12, 26, 0, 45, tzinfo=pt.DUBAI)
+
+        class _FrozenDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return after.astimezone(tz) if tz is not None else after.replace(tzinfo=None)
+
+        captured = {}
+        publish_calls = []
+        real_run = pt.run
+
+        def ig(image_url, caption, token, ig_id):
+            publish_calls.append(image_url)
+            return 200, {"id": "SYNTH_AFTER_MIDNIGHT"}
+
+        def wrapped_run(**kw):
+            captured["target"] = kw.get("target")
+            kw.update(head_fn=ok_head, fetch_fn=live_ok(self.arabic), publish_fn=ig)
+            return real_run(**kw)
+
+        env = {
+            "DRY_RUN": "false",
+            "POST_DATE": "",
+            "CARD_BASE_URL": BASE,
+            "IG_ACCESS_TOKEN": "SYNTH_IG_TOKEN",
+            "IG_USER_ID": "SYNTH_IG_ID",
+            "SKIP_LIVE_CAPTION": "true",
+            "X_ENABLED": "",
+        }
+        buf = io.StringIO()
+        with mock.patch.object(pt, "datetime", _FrozenDateTime), \
+                mock.patch.dict(os.environ, env, clear=False), \
+                mock.patch.object(pt, "run", wrapped_run), \
+                contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            os.environ.pop("POST_DATE", None)
+            code = pt.main()
+        self.assertEqual(code, 0, buf.getvalue())
+        self.assertEqual(captured["target"], "2026-12-26")
+        self.assertEqual(len(publish_calls), 1)
+        self.assertIn("/cards/20.png", publish_calls[0])
+
+        # Later same Dubai date: skip, do not publish again.
+        code2, calls2 = self._run()
+        self.assertEqual(code2, 0)
+        self.assertEqual(calls2["n"], 0)
 
 
 if __name__ == "__main__":

@@ -20,8 +20,15 @@ Fail-closed gates (any miss → exit 1, no post):
 Idempotency (exit 0, no second post):
   - Instagram already has a status=='posted' row in post-log.jsonl for
     today's queue date (channel omitted or 'instagram'). dry_run / error /
-    X / Facebook rows do not count. A delayed run that lands on a date
-    already published must skip rather than publish again.
+    X / Facebook rows do not count. A delayed run that starts after Dubai
+    midnight still selects the new Dubai date; skipping an already-posted
+    queue date is what stops a second publish. Pinning the date at start
+    only helps a run that begins before Dubai midnight and finishes after.
+
+Fail-closed post-log (exit 1, no Instagram publish):
+  - post-log.jsonl is missing or unreadable
+  - any line in post-log.jsonl cannot be parsed (that line could be the
+    posted row)
 
 Caption policy (safer option: fail closed, never invent Arabic):
   - Captions may only reuse fields already on the queue entry.
@@ -559,38 +566,77 @@ def is_instagram_log_record(rec: dict) -> bool:
     return ch in (None, "", "instagram")
 
 
-def ig_already_posted(target: str, log_path: Path | None = None) -> str | None:
-    """Instagram queue-date idempotency from post-log.jsonl.
+class InstagramPostLogError(ValueError):
+    """post-log.jsonl cannot be trusted for Instagram idempotency.
 
-    Returns ``\"date\"`` if any Instagram ``status=='posted'`` row matches
-    ``date==target``; else None. dry_run / error / miss / X / Facebook rows
-    do not count. Unparseable lines are ignored.
+    Missing, unreadable, or unparseable — the caller must fail closed and
+    must not publish to Instagram.
+    """
 
-    This is the guard against a delayed scheduled run republishing a Dubai
-    queue date that an earlier (also delayed) run already posted.
+
+def ig_instagram_log_status(
+    target: str, log_path: Path | None = None,
+) -> tuple[str | None, str]:
+    """Inspect post-log.jsonl for Instagram queue-date idempotency.
+
+    Returns ``(kind, why)``:
+      - ``(\"posted\", \"date\")`` — an Instagram posted row matches ``target``
+      - ``(None, \"\")`` — log is readable and this date is not posted
+      - ``(\"unreadable\", reason)`` — missing, unreadable, or a line cannot
+        be parsed. Callers must fail closed; that line could be the posted
+        row, so treating it as \"not posted\" would allow a duplicate.
+
+    dry_run / error / miss / X / Facebook rows do not count as posted.
+    Empty lines are skipped. A parsed JSON value that is not an object is
+    treated as unparseable for the same fail-closed reason.
     """
     path = LOG if log_path is None else log_path
     if not path.is_file():
-        return None
+        return "unreadable", "missing"
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return None
-    for line in lines:
-        line = line.strip()
-        if not line:
+        raw = path.read_bytes()
+    except OSError as exc:
+        return "unreadable", f"unreadable:{type(exc).__name__}"
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return "unreadable", "unreadable:UnicodeDecodeError"
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped:
             continue
         try:
-            rec = json.loads(line)
+            rec = json.loads(stripped)
         except ValueError:
-            continue
+            return "unreadable", f"unparseable_line:{lineno}"
+        if not isinstance(rec, dict):
+            return "unreadable", f"unparseable_line:{lineno}"
         if not is_instagram_log_record(rec):
             continue
         if rec.get("status") != "posted":
             continue
         if rec.get("date") == target:
-            return "date"
-    return None
+            return "posted", "date"
+    return None, ""
+
+
+def ig_already_posted(target: str, log_path: Path | None = None) -> str | None:
+    """Instagram queue-date idempotency from post-log.jsonl.
+
+    Returns ``\"date\"`` if any Instagram ``status=='posted'`` row matches
+    ``date==target``; else None when the log is readable and the date is
+    free. Raises InstagramPostLogError if the file is missing, unreadable,
+    or contains an unparseable line — never treat those cases as
+    \"not posted\".
+
+    This is the guard against a delayed scheduled run that starts after
+    Dubai midnight and would otherwise republish a queue date an earlier
+    delayed run already posted.
+    """
+    kind, why = ig_instagram_log_status(target, log_path)
+    if kind == "unreadable":
+        raise InstagramPostLogError(why)
+    return "date" if kind == "posted" else None
 
 
 def x_log_block(target: str, poem_id=None, log_path: Path | None = None) -> tuple[str | None, str | None]:
@@ -1873,19 +1919,36 @@ def run(
     assert caption is not None
     image_url = public_card_url(entry["card_path"], card_base_url)
 
-    # Queue-date idempotency: a delayed run that lands on a Dubai date already
-    # published (e.g. the 25 Dec schedule slipped past midnight and posted
-    # 2026-12-26, then the 26 Dec schedule posted it again) must not publish
-    # Instagram again. Target is selected once in main() from the Dubai clock
-    # (or POST_DATE); this check uses that fixed target, so a run that starts
-    # before midnight and finishes after does not re-pick the date mid-flight.
-    # Cross-posts still run: X/Facebook keep their own idempotency guards, so a
-    # same-day retry can recover a failed X publish without re-posting IG.
-    already = ig_already_posted(target)
-    if already:
+    # Queue-date selection uses the Dubai clock at start (or POST_DATE).
+    # Pinning that target only helps a run that starts before Dubai midnight
+    # and finishes after: it keeps posting the start date. A run that starts
+    # after midnight still selects the new Dubai date. The skip below is
+    # what stops a second Instagram publish of a queue date already posted
+    # (e.g. the 25 Dec schedule slipped past midnight, posted 2026-12-26,
+    # then the 26 Dec schedule would have posted it again).
+    # Cross-posts still run after a skip: X/Facebook keep their own
+    # idempotency guards, so a same-day retry can recover a failed X
+    # publish without re-posting Instagram.
+    kind, why = ig_instagram_log_status(target)
+    if kind == "unreadable":
+        miss = {
+            "date": target,
+            "status": "error",
+            "reason": "post_log_unreadable",
+            "error": why,
+            "note": "post-log.jsonl is missing, unreadable, or contains an "
+                    "unparseable line — fail closed, no Instagram publish",
+        }
+        try:
+            log(miss)
+        except OSError:
+            print(json.dumps({k: v for k, v in miss.items() if k != "caption"},
+                             ensure_ascii=False))
+        return 1
+    if kind == "posted":
         log({"date": target, "status": "skipped_already_posted",
              "channel": "instagram", "poet": entry.get("poet"),
-             "poem_id": entry.get("poem_id"), "matched_on": already,
+             "poem_id": entry.get("poem_id"), "matched_on": why,
              "image_url": image_url,
              "note": "Instagram already has a posted entry for this queue date; "
                      "not posting again"})

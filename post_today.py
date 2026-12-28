@@ -17,6 +17,12 @@ Fail-closed gates (any miss → exit 1, no post):
   - caption cannot be authenticated (verse not on the queue entry and/or
     not present on the live poem page)
 
+Idempotency (exit 0, no second post):
+  - Instagram already has a status=='posted' row in post-log.jsonl for
+    today's queue date (channel omitted or 'instagram'). dry_run / error /
+    X / Facebook rows do not count. A delayed run that lands on a date
+    already published must skip rather than publish again.
+
 Caption policy (safer option: fail closed, never invent Arabic):
   - Captions may only reuse fields already on the queue entry.
   - If the entry has Arabic, it must appear on
@@ -539,6 +545,52 @@ def x_enabled(env: dict | None = None) -> bool:
     """X posting is opt-in: only X_ENABLED=true (case-insensitive) enables it."""
     env = os.environ if env is None else env
     return (env.get("X_ENABLED") or "").strip().lower() == "true"
+
+
+def is_instagram_log_record(rec: dict) -> bool:
+    """True for Instagram channel rows.
+
+    Historical Instagram posts omit ``channel``; newer rows may set
+    ``channel`` to ``instagram``. X and Facebook rows always set theirs.
+    """
+    if not isinstance(rec, dict):
+        return False
+    ch = rec.get("channel")
+    return ch in (None, "", "instagram")
+
+
+def ig_already_posted(target: str, log_path: Path | None = None) -> str | None:
+    """Instagram queue-date idempotency from post-log.jsonl.
+
+    Returns ``\"date\"`` if any Instagram ``status=='posted'`` row matches
+    ``date==target``; else None. dry_run / error / miss / X / Facebook rows
+    do not count. Unparseable lines are ignored.
+
+    This is the guard against a delayed scheduled run republishing a Dubai
+    queue date that an earlier (also delayed) run already posted.
+    """
+    path = LOG if log_path is None else log_path
+    if not path.is_file():
+        return None
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if not is_instagram_log_record(rec):
+            continue
+        if rec.get("status") != "posted":
+            continue
+        if rec.get("date") == target:
+            return "date"
+    return None
 
 
 def x_log_block(target: str, poem_id=None, log_path: Path | None = None) -> tuple[str | None, str | None]:
@@ -1820,6 +1872,28 @@ def run(
     assert entry is not None
     assert caption is not None
     image_url = public_card_url(entry["card_path"], card_base_url)
+
+    # Queue-date idempotency: a delayed run that lands on a Dubai date already
+    # published (e.g. the 25 Dec schedule slipped past midnight and posted
+    # 2026-12-26, then the 26 Dec schedule posted it again) must not publish
+    # Instagram again. Target is selected once in main() from the Dubai clock
+    # (or POST_DATE); this check uses that fixed target, so a run that starts
+    # before midnight and finishes after does not re-pick the date mid-flight.
+    # Cross-posts still run: X/Facebook keep their own idempotency guards, so a
+    # same-day retry can recover a failed X publish without re-posting IG.
+    already = ig_already_posted(target)
+    if already:
+        log({"date": target, "status": "skipped_already_posted",
+             "channel": "instagram", "poet": entry.get("poet"),
+             "poem_id": entry.get("poem_id"), "matched_on": already,
+             "image_url": image_url,
+             "note": "Instagram already has a posted entry for this queue date; "
+                     "not posting again"})
+        if dry:
+            return 0
+        return 0 if cross_post(target, entry, caption, image_url, fb_page_id=fb_page_id,
+                               fb_token=fb_token, x_creds=x_creds, fb_fn=fb_fn, x_fn=x_fn,
+                               x_prepare=x_prepare, x_publish=x_publish) else 1
 
     if dry:
         log({"date": target, "status": "dry_run", "poet": entry.get("poet"),

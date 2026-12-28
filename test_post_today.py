@@ -2,11 +2,14 @@
 """Fail-closed gates for post_today.py. Network is injected except Live* tests."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -384,6 +387,14 @@ class CaptionGateTests(unittest.TestCase):
 
 
 class EmptySecretsTests(unittest.TestCase):
+    def setUp(self):
+        # Fresh post-log so prior suite posts for 2026-12-21 cannot trip IG idempotency.
+        self.logp = Path(tempfile.mkdtemp()) / "post-log.jsonl"
+        self.logp.write_text("", encoding="utf-8")
+        p = mock.patch.object(pt, "LOG", self.logp)
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_missing_ig_secrets_helper(self):
         self.assertTrue(pt.missing_ig_secrets("", ""))
         self.assertTrue(pt.missing_ig_secrets("  ", "123"))
@@ -401,7 +412,7 @@ class EmptySecretsTests(unittest.TestCase):
             fetch_fn=live_ok(SAMPLE["arabic"]),
         )
         self.assertEqual(code, 1)
-        last = pt.LOG.read_text(encoding="utf-8").strip().splitlines()[-1]
+        last = self.logp.read_text(encoding="utf-8").strip().splitlines()[-1]
         rec = json.loads(last)
         self.assertEqual(rec["status"], "error")
         self.assertIn("IG_ACCESS_TOKEN", rec["error"])
@@ -623,6 +634,15 @@ class LiveHeadTests(unittest.TestCase):
 class CrossPostTests(unittest.TestCase):
     CREDS = {"api_key": "k", "api_secret": "s", "access_token": "t", "access_token_secret": "ts"}
 
+    def setUp(self):
+        # Each test needs a clean post-log: IG queue-date idempotency would
+        # otherwise skip publishes after the first CrossPostTests case.
+        self.logp = Path(tempfile.mkdtemp()) / "post-log.jsonl"
+        self.logp.write_text("", encoding="utf-8")
+        p = mock.patch.object(pt, "LOG", self.logp)
+        p.start()
+        self.addCleanup(p.stop)
+
     def _run(self, **kw):
         calls = {"ig": 0, "fb": [], "x": []}
         fb_http = kw.pop("fb_http", 200)
@@ -700,9 +720,7 @@ class CrossPostTests(unittest.TestCase):
 
 # --- X OAuth 2.0 user context -------------------------------------------------
 import base64 as _b64
-import contextlib
 import importlib.util
-import io
 import stat
 import types
 import urllib.parse as _up
@@ -2134,6 +2152,227 @@ class CutoverHardeningTests(_Rev2Base):
         self.assertEqual(self.fake.refresh_calls, 0)
         self.assertEqual(len(self.x_recs("skipped_already_posted")), 1)
 
+
+class InstagramQueueDateIdempotencyTests(unittest.TestCase):
+    """Guard against the 2026-12-26 Labid double-post.
+
+    Incident (from post-log.jsonl on main):
+      - delayed 25 Dec schedule posted queue date 2026-12-26 at 00:45 Dubai
+        (media 18126610481287350)
+      - dry_run for the same date/poem at 15:48 Dubai
+      - 26 Dec schedule posted the same queue date again at 23:33 Dubai
+        (media 18010845171007808)
+    """
+
+    TARGET = "2026-12-26"
+    POEM_ID = "20"
+    POET = "Labid ibn Rabi'ah"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.logp = self.tmp / "post-log.jsonl"
+        self.logp.write_text("", encoding="utf-8")
+        self._log_patch = mock.patch.object(pt, "LOG", self.logp)
+        self._log_patch.start()
+        entry = pt.entry_for(self.TARGET)
+        self.assertIsNotNone(entry)
+        self.assertEqual(str(entry.get("poem_id")), self.POEM_ID)
+        self.arabic = entry["arabic"]
+
+    def tearDown(self):
+        self._log_patch.stop()
+
+    def _append(self, *recs):
+        with self.logp.open("a", encoding="utf-8") as f:
+            for r in recs:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+    def _records(self):
+        if not self.logp.exists():
+            return []
+        return [json.loads(l) for l in self.logp.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+    def _run(self, *, dry=False, publish_fn=None):
+        called = {"n": 0}
+
+        def default_publish(image_url, caption, token, ig_id):
+            called["n"] += 1
+            return 200, {"id": f"SYNTH_MEDIA_{called['n']}"}
+
+        code = pt.run(
+            target=self.TARGET,
+            dry=dry,
+            card_base_url=BASE,
+            token="SYNTH_IG_TOKEN",
+            ig_id="SYNTH_IG_ID",
+            head_fn=ok_head,
+            fetch_fn=live_ok(self.arabic),
+            publish_fn=publish_fn or default_publish,
+        )
+        return code, called
+
+    def test_helper_ignores_dry_run_x_and_facebook(self):
+        self._append(
+            {"date": self.TARGET, "status": "dry_run", "poem_id": self.POEM_ID, "poet": self.POET},
+            {"date": self.TARGET, "status": "posted", "channel": "x", "poem_id": self.POEM_ID},
+            {"date": self.TARGET, "status": "posted", "channel": "facebook", "poem_id": self.POEM_ID},
+            {"date": self.TARGET, "status": "error", "poem_id": self.POEM_ID},
+            "not-json",
+        )
+        self.assertIsNone(pt.ig_already_posted(self.TARGET, self.logp))
+
+    def test_helper_matches_historical_instagram_posted_row(self):
+        # Historical IG rows omit channel (as in the live post-log).
+        self._append({
+            "date": self.TARGET, "status": "posted", "poet": self.POET,
+            "poem_id": self.POEM_ID, "media_id": "18126610481287350",
+            "image_url": f"https://nooralhikmah.com/cards/{self.POEM_ID}.png",
+            "logged_at": "2026-12-25T20:45:32.289895+00:00",
+        })
+        self.assertEqual(pt.ig_already_posted(self.TARGET, self.logp), "date")
+        self.assertIsNone(pt.ig_already_posted("2026-12-27", self.logp))
+
+    def test_helper_matches_explicit_instagram_channel(self):
+        self._append({
+            "date": self.TARGET, "status": "posted", "channel": "instagram",
+            "poem_id": self.POEM_ID,
+        })
+        self.assertEqual(pt.ig_already_posted(self.TARGET, self.logp), "date")
+
+    def test_dec26_duplicate_second_publish_is_skipped(self):
+        """Reproduce the Labid 2026-12-26 double-post; second publish must skip."""
+        # First publish (delayed 25 Dec schedule that crossed Dubai midnight).
+        code1, calls1 = self._run()
+        self.assertEqual(code1, 0)
+        self.assertEqual(calls1["n"], 1)
+        posted = [r for r in self._records() if r.get("status") == "posted"]
+        self.assertEqual(len(posted), 1)
+        self.assertEqual(posted[0]["date"], self.TARGET)
+        self.assertEqual(str(posted[0]["poem_id"]), self.POEM_ID)
+        self.assertEqual(posted[0]["poet"], self.POET)
+
+        # Intervening dry_run (as in the live log) must not clear the guard.
+        self._append({
+            "date": self.TARGET, "status": "dry_run", "poet": self.POET,
+            "poem_id": self.POEM_ID,
+            "image_url": f"https://nooralhikmah.com/cards/{self.POEM_ID}.png",
+            "logged_at": "2026-12-26T11:48:00.831450+00:00",
+        })
+
+        # Second publish (26 Dec schedule) must skip — this is the duplicate.
+        code2, calls2 = self._run()
+        self.assertEqual(code2, 0)
+        self.assertEqual(calls2["n"], 0, "second Instagram publish must not run")
+        skips = [r for r in self._records()
+                 if r.get("status") == "skipped_already_posted"
+                 and r.get("channel") == "instagram"]
+        self.assertEqual(len(skips), 1)
+        self.assertEqual(skips[0]["matched_on"], "date")
+        self.assertEqual(str(skips[0]["poem_id"]), self.POEM_ID)
+        self.assertEqual(
+            len([r for r in self._records() if r.get("status") == "posted" and "channel" not in r]),
+            1,
+            "only one Instagram posted row may exist for the queue date",
+        )
+
+    def test_delayed_run_crossing_midnight_does_not_republish(self):
+        """Delayed run lands on next Dubai date that was already posted → skip."""
+        # Prior delayed run already published tomorrow's queue date.
+        self._append({
+            "date": self.TARGET, "status": "posted", "poet": self.POET,
+            "poem_id": self.POEM_ID, "media_id": "18126610481287350",
+        })
+        code, calls = self._run()
+        self.assertEqual(code, 0)
+        self.assertEqual(calls["n"], 0)
+        self.assertTrue(any(
+            r.get("status") == "skipped_already_posted" and r.get("channel") == "instagram"
+            for r in self._records()
+        ))
+
+    def test_target_pinned_when_clock_crosses_dubai_midnight_mid_run(self):
+        """main() selects the Dubai date once; a mid-run clock rollover must not
+        change the target or cause a second selection of the next date."""
+        before = datetime(2026, 12, 26, 23, 55, tzinfo=pt.DUBAI)
+        after = datetime(2026, 12, 27, 0, 5, tzinfo=pt.DUBAI)
+        clock = {"now": before}
+
+        class _FrozenDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                n = clock["now"]
+                return n.astimezone(tz) if tz is not None else n.replace(tzinfo=None)
+
+        publish_calls = []
+
+        def ig(image_url, caption, token, ig_id):
+            # Advance past Dubai midnight while the run is in flight.
+            clock["now"] = after
+            publish_calls.append(image_url)
+            return 200, {"id": "SYNTH_PINNED"}
+
+        real_run = pt.run
+        captured = {}
+
+        def wrapped_run(**kw):
+            captured["target"] = kw.get("target")
+            kw.update(
+                head_fn=ok_head,
+                fetch_fn=live_ok(self.arabic),
+                publish_fn=ig,
+            )
+            return real_run(**kw)
+
+        env = {
+            "DRY_RUN": "false",
+            "POST_DATE": "",
+            "CARD_BASE_URL": BASE,
+            "IG_ACCESS_TOKEN": "SYNTH_IG_TOKEN",
+            "IG_USER_ID": "SYNTH_IG_ID",
+            "SKIP_LIVE_CAPTION": "true",
+            "X_ENABLED": "",
+        }
+        buf = io.StringIO()
+        with mock.patch.object(pt, "datetime", _FrozenDateTime), \
+                mock.patch.dict(os.environ, env, clear=False), \
+                mock.patch.object(pt, "run", wrapped_run), \
+                contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            # Clear POST_DATE so main() uses the Dubai clock.
+            os.environ.pop("POST_DATE", None)
+            code = pt.main()
+        self.assertEqual(code, 0, buf.getvalue())
+        self.assertEqual(captured["target"], "2026-12-26")
+        self.assertEqual(len(publish_calls), 1)
+        self.assertIn("/cards/20.png", publish_calls[0])
+        # Clock is now Dec 27, but the posted row is still for Dec 26.
+        posted = [r for r in self._records() if r.get("status") == "posted"]
+        self.assertEqual(posted[-1]["date"], "2026-12-26")
+        # A subsequent run that picks Dec 27 must not treat Dec 26 as blocking it.
+        self.assertIsNone(pt.ig_already_posted("2026-12-27", self.logp))
+        self.assertEqual(pt.ig_already_posted("2026-12-26", self.logp), "date")
+
+    def test_already_posted_skip_does_not_require_ig_secrets(self):
+        self._append({
+            "date": self.TARGET, "status": "posted", "poem_id": self.POEM_ID,
+        })
+        called = {"n": 0}
+
+        def boom(*_a, **_k):
+            called["n"] += 1
+            raise AssertionError("publish must not run when date already posted")
+
+        code = pt.run(
+            target=self.TARGET,
+            dry=False,
+            card_base_url=BASE,
+            token="",
+            ig_id="",
+            head_fn=ok_head,
+            fetch_fn=live_ok(self.arabic),
+            publish_fn=boom,
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(called["n"], 0)
 
 
 if __name__ == "__main__":

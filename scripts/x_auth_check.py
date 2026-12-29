@@ -214,6 +214,39 @@ def _json(raw: bytes):
     return v if isinstance(v, dict) else None
 
 
+# A documented missing-scopes body nests two levels (object, then the
+# missing_scopes array). Anything deeper than this is not that body. The bound
+# is checked on the raw bytes because Python 3.14's json decoder no longer
+# raises RecursionError on very deep nesting, so deep input must be rejected
+# explicitly rather than relying on the parser to fail.
+MAX_JSON_NESTING = 32
+
+
+def _nesting_exceeds(raw, limit: int) -> bool:
+    """True if containers nest deeper than limit. Brackets inside strings are ignored."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for byte in raw:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif byte == 0x5C:  # backslash
+                escaped = True
+            elif byte == 0x22:  # quote
+                in_string = False
+            continue
+        if byte == 0x22:
+            in_string = True
+        elif byte in (0x7B, 0x5B):  # { [
+            depth += 1
+            if depth > limit:
+                return True
+        elif byte in (0x7D, 0x5D):  # } ]
+            depth -= 1
+    return False
+
+
 def _json_object_no_duplicate_keys(raw):
     """Parse a JSON object, rejecting duplicate keys at any object level.
 
@@ -235,6 +268,8 @@ def _json_object_no_duplicate_keys(raw):
 
     try:
         if not isinstance(raw, (bytes, bytearray)):
+            return None
+        if _nesting_exceeds(raw, MAX_JSON_NESTING):
             return None
         v = json.loads(raw.decode("utf-8"), object_pairs_hook=no_dupes,
                        parse_constant=reject_non_json_constant)

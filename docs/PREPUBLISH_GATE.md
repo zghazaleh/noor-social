@@ -38,6 +38,7 @@ Exit 0 = PASS, exit 1 = FAIL. Any error is a FAIL.
      hard denylist;
    - verse ids under a pending correction fail until the flag is cleared. Verse
      202 («الْحُصُّ») is pending; any post using 202, or containing «الْحُصُّ», fails;
+   - held verses (held_verses in data/qa/gate-policy.json): 10, 612 and 616 are held pending Scholar's corrected citations and fail with held_verse until cleared. Scholar ruled on 31 Dec 2026 that 206, 221, 987, 995 and 1730 are not held.
    - Arabic lines in the caption and card_text go to the shared Scholar check
      through scripts/verse_check_adapter.py. This repo does not match verse text
      itself.

@@ -159,5 +159,43 @@
    "pattern": "arberry|آر?بري|أربري",
    "why": "Arberry (1957) translations are post-1923 and restricted"
   }
- ]
+ ],
+ "held_verses": {
+  "note": "Verses held by Scholar review. A post whose verse_ids include a held verse fails until the hold is cleared (status != 'held', with cleared_by/cleared_on recorded). 31 Dec 2026: Scholar reviewed the 8 verses flagged as linked to the wrong full poem (10, 206, 221, 612, 616, 987, 995, 1730) and ruled none should be hidden. 206, 221, 987, 995 and 1730 are not held. 10, 612 and 616 stay blocked only until their corrected citations are in. 202 stays blocked under pending_corrections.",
+  "verses": [
+   {
+    "verse_id": "10",
+    "status": "held",
+    "reason": "citation correction pending (Scholar, 31 Dec 2026): Mu'allaqa of Antara, v. 53 in his Diwan; also in Abu Zayd al-Qurashi's Jamhara. Remove 'v. 49 (al-Zawzani)'.",
+    "cleared_by": null,
+    "cleared_on": null
+   },
+   {
+    "verse_id": "612",
+    "status": "held",
+    "reason": "citation correction pending (Scholar, 31 Dec 2026): Diwan of Abu al-Ala al-Ma'arri, elegy «غير مجدٍ في ملّتي واعتقادي» (khafif), v. 2; not Luzum ma la Yalzam.",
+    "cleared_by": null,
+    "cleared_on": null
+   },
+   {
+    "verse_id": "616",
+    "status": "held",
+    "reason": "citation correction pending (Scholar, 31 Dec 2026): Diwan of Abu al-Ala al-Ma'arri, elegy «غير مجدٍ في ملّتي واعتقادي» (khafif), v. 6; not Luzum ma la Yalzam.",
+    "cleared_by": null,
+    "cleared_on": null
+   }
+  ],
+  "reviewed_not_held": {
+   "verse_ids": [
+    "206",
+    "221",
+    "987",
+    "995",
+    "1730"
+   ],
+   "ruled_by": "Noor Literary Scholar",
+   "ruled_on": "2026-12-31",
+   "note": "Scholar ruled these should not be held: 995 and 221 are linked to the right qasida (the Wikisource full-poem text omits them); 206 and 987 are accepted variant readings; 1730 was an error in the check."
+  }
+ }
 }

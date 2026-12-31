@@ -169,6 +169,63 @@
    "post": "good-khabar-1-redo-signed.json",
    "manifest": "manifest-khabar-1-redo-signed.json",
    "expect": "PASS"
+  },
+  {
+   "name": "held verse 10 (citation correction pending)",
+   "kind": "bad",
+   "post": "bad-held-verse-10.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "held_verse"
+   ]
+  },
+  {
+   "name": "held verse 612 (citation correction pending)",
+   "kind": "bad",
+   "post": "bad-held-verse-612.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "held_verse"
+   ]
+  },
+  {
+   "name": "held verse 616 (citation correction pending)",
+   "kind": "bad",
+   "post": "bad-held-verse-616.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "held_verse"
+   ]
+  },
+  {
+   "name": "verse 206 reviewed by Scholar, not held",
+   "kind": "good",
+   "post": "good-scholar-cleared-verse-206.json",
+   "expect": "PASS"
+  },
+  {
+   "name": "verse 221 reviewed by Scholar, not held",
+   "kind": "good",
+   "post": "good-scholar-cleared-verse-221.json",
+   "expect": "PASS"
+  },
+  {
+   "name": "verse 987 reviewed by Scholar, not held",
+   "kind": "good",
+   "post": "good-scholar-cleared-verse-987.json",
+   "expect": "PASS"
+  },
+  {
+   "name": "verse 995 reviewed by Scholar, not held",
+   "kind": "good",
+   "post": "good-scholar-cleared-verse-995.json",
+   "expect": "PASS"
+  },
+  {
+   "name": "verse 1730 reviewed by Scholar, not held",
+   "kind": "good",
+   "post": "good-scholar-cleared-verse-1730.json",
+   "expect": "PASS"
   }
  ]
 }

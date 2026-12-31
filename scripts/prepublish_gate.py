@@ -8,6 +8,9 @@ Checks (all must pass; any error is a FAIL):
      - every verse id referenced by the post is on the live verified allowlist
        (333; data/qa/verified-allowlist-333.json) and not on the hard denylist;
      - verse ids under a pending correction (e.g. 202, «الْحُصُّ») fail until cleared;
+     - verse ids on the held-verse list (held_verses: 10, 612, 616 pending citation
+       fixes) fail until the hold is cleared; 206, 221, 987, 995, 1730 were
+       reviewed by Scholar on 31 Dec 2026 and are not held;
      - Arabic verse text on the card and in the caption is checked by the shared
        Scholar check_verses via scripts/verse_check_adapter.py (fails closed if
        that check is not installed, errors, times out, or reports a mismatch,
@@ -284,6 +287,14 @@ def _evaluate(post, rep: Report, *, manifest, base_dir: Path, verse_checker, led
             rep.fail("verse_integrity", "pending_correction",
                      f"text contains «{flag}» from verse {p.get('verse_id')}, "
                      "which is pending correction")
+    held_verses = {str(h["verse_id"]): h for h in (policy.get("held_verses") or {}).get("verses", [])
+                   if str(h.get("status")) == "held"}
+    for vid in verse_ids:
+        if vid in held_verses:
+            bad_ids = True
+            rep.fail("verse_integrity", "held_verse",
+                     f"verse {vid} is held ({held_verses[vid].get('reason')}); "
+                     "do not post it until the hold is cleared")
     if verse_ids and not bad_ids:
         rep.ok("verse ids on verified allowlist")
 

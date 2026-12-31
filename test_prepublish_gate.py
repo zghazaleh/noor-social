@@ -72,6 +72,45 @@ class EvalSetTests(unittest.TestCase):
                 self.assertIn("verse_check_unavailable", {f["reason"] for f in rep.failures})
 
 
+class HeldVerseTests(unittest.TestCase):
+    """Scholar ruling, 31 Dec 2026: 206, 221, 987, 995, 1730 are not held;
+    10, 612, 616 stay blocked pending citation fixes; 202 stays blocked."""
+
+    def reasons(self, vid):
+        kind = "bad-held" if vid in ("10", "612", "616") else "good-scholar-cleared"
+        post = json.loads((FIX / f"{kind}-verse-{vid}.json").read_text(encoding="utf-8"))
+        rep = gate.evaluate(post, base_dir=FIX, verse_checker=FakeVerseCheck())
+        return rep.passed, {f["reason"] for f in rep.failures}
+
+    def test_policy_held_verse_list(self):
+        pol = json.loads((ROOT / "data" / "qa" / "gate-policy.json").read_text(encoding="utf-8"))
+        held = {str(h["verse_id"]) for h in pol["held_verses"]["verses"] if h.get("status") == "held"}
+        self.assertEqual(held, {"10", "612", "616"})
+        self.assertFalse(held & {"206", "221", "987", "995", "1730"})
+        pending = {str(p["verse_id"]) for p in pol["pending_corrections"] if p.get("status") == "pending_correction"}
+        self.assertIn("202", pending)
+
+    def test_held_verses_fail(self):
+        for vid in ("10", "612", "616"):
+            with self.subTest(verse=vid):
+                passed, reasons = self.reasons(vid)
+                self.assertFalse(passed)
+                self.assertIn("held_verse", reasons)
+
+    def test_scholar_cleared_verses_not_held(self):
+        for vid in ("206", "221", "987", "995", "1730"):
+            with self.subTest(verse=vid):
+                passed, reasons = self.reasons(vid)
+                self.assertNotIn("held_verse", reasons)
+                self.assertTrue(passed, reasons)
+
+    def test_verse_202_still_blocked(self):
+        post = json.loads((FIX / "bad-verse-202-pending-correction.json").read_text(encoding="utf-8"))
+        rep = gate.evaluate(post, base_dir=FIX, verse_checker=FakeVerseCheck())
+        self.assertFalse(rep.passed)
+        self.assertIn("pending_correction", {f["reason"] for f in rep.failures})
+
+
 class AdapterTests(unittest.TestCase):
     def test_missing_cli_fails_closed(self):
         with tempfile.TemporaryDirectory() as td, mock.patch.dict(

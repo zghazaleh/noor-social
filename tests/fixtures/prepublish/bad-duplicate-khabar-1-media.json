@@ -1,0 +1,13 @@
+{
+ "id": "duplicate-khabar-1-media",
+ "channel": "instagram_feed",
+ "format": "khabar",
+ "card_id": "1",
+ "verse_ids": [
+  "212",
+  "214"
+ ],
+ "caption": "بِأَيِّ مَشِيئَةٍ عَمْرَو بْنَ هِنْدٍ\nنَكُونُ لِقَيْلِكُمْ فِيهَا قَطِينَا\n\nتُهَدِّدُنَا وَتُوعِدُنَا رُوَيْدًا\nمَتَى كُنَّا لِأُمِّكَ مَقْتَوِينَا\n\n— عمرو بن كلثوم\n\nhttps://nooralhikmah.com/poems/212\n\n#نور_الحكمة #الشعر_العربي #ClassicalArabicPoetry #ArabicPoetry",
+ "media_path": "khabar-1-feed-as-published.jpg",
+ "note": "Same rendered image as the published khabar card 1."
+}

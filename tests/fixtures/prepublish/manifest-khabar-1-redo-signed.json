@@ -1,0 +1,26 @@
+{
+ "format": "khabar",
+ "card_id": "1",
+ "scholar_linkage_approved": {
+  "approved": true,
+  "approver": "EVAL FIXTURE — not a real sign-off",
+  "date": "2027-01-01",
+  "verse_ids": [
+   "212",
+   "214"
+  ]
+ },
+ "design_render_passed": {
+  "passed": true,
+  "approver": "EVAL FIXTURE — not a real sign-off",
+  "date": "2027-01-01",
+  "image_sha256": "165d2f057a267d2c4fcb9d0614d9ce922ca39f70e5e64937af552e193ccedf63"
+ },
+ "chief_of_staff_final_check": {
+  "approved": true,
+  "approver": "EVAL FIXTURE — not a real sign-off",
+  "date": "2027-01-01",
+  "image_sha256": "165d2f057a267d2c4fcb9d0614d9ce922ca39f70e5e64937af552e193ccedf63"
+ },
+ "first_post_of_format": false
+}

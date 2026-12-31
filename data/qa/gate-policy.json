@@ -1,0 +1,201 @@
+{
+ "note": "Policy data for scripts/prepublish_gate.py. Edit only on a recorded decision. Clearing a pending correction requires Scholar sign-off recorded in cleared_by/cleared_on.",
+ "channels": [
+  "instagram_feed",
+  "instagram_story",
+  "instagram_reel",
+  "x"
+ ],
+ "established_formats": [
+  "daily_verse_card",
+  "daily_reel"
+ ],
+ "new_formats_seen": [
+  "khabar"
+ ],
+ "held_poets": [
+  {
+   "poet_id": "mahmoud-darwish",
+   "status": "permanently_excluded",
+   "names": [
+    "Mahmoud Darwish",
+    "Darwish",
+    "محمود درويش",
+    "درويش"
+   ],
+   "ids": [
+    "1198",
+    "1199",
+    "1200",
+    "1374",
+    "1375",
+    "1376",
+    "1377",
+    "1378",
+    "1381",
+    "1494",
+    "1495",
+    "1604",
+    "1605",
+    "1606"
+   ]
+  },
+  {
+   "poet_id": "ahmad-shawqi",
+   "status": "modern_rights_hold",
+   "names": [
+    "Ahmad Shawqi",
+    "Ahmed Shawqi",
+    "Shawqi",
+    "أحمد شوقي",
+    "شوقي"
+   ],
+   "ids": [
+    "1260",
+    "1275"
+   ]
+  },
+  {
+   "poet_id": "al-shabi",
+   "status": "modern_rights_hold",
+   "names": [
+    "Abu al-Qasim al-Shabi",
+    "al-Shabi",
+    "Al Shabi",
+    "أبو القاسم الشابي",
+    "الشابي"
+   ],
+   "ids": [
+    "1194",
+    "1195",
+    "1196",
+    "1497"
+   ]
+  },
+  {
+   "poet_id": "zaynab-bint-al-tathriyya",
+   "status": "quarantined",
+   "names": [
+    "Zaynab bint al-Tathriyya",
+    "Zaynab bint al-Tathriyyah",
+    "زينب بنت الطثرية"
+   ],
+   "ids": []
+  },
+  {
+   "poet_id": "nizar-qabbani",
+   "status": "withdrawn",
+   "names": [
+    "Nizar Qabbani",
+    "Qabbani",
+    "نزار قباني",
+    "قباني"
+   ],
+   "ids": [
+    "1370",
+    "1371",
+    "1372",
+    "1373",
+    "1491",
+    "1492",
+    "1493",
+    "1607",
+    "1608"
+   ]
+  }
+ ],
+ "pending_corrections": [
+  {
+   "verse_id": "202",
+   "flag": "الْحُصُّ",
+   "status": "pending_correction",
+   "note": "Verse 202 text with «الْحُصُّ» is pending correction. No post may use verse 202 until this flag is cleared.",
+   "cleared_by": null,
+   "cleared_on": null
+  }
+ ],
+ "story_card_linkage": {
+  "note": "Story-card linkage list. Rejected cards must never post. Listed cards must cite exactly these verse ids.",
+  "khabar": {
+   "rejected_card_ids": {
+    "5": "story doesn't link to verified verses",
+    "6": "story doesn't link to verified verses",
+    "8": "story doesn't link to verified verses"
+   },
+   "required_verse_ids": {
+    "1": [
+     "212",
+     "214"
+    ],
+    "2": [
+     "226"
+    ]
+   }
+  }
+ },
+ "banned_phrases": [
+  {
+   "id": "count_1800",
+   "pattern": "1[,،]?\\s?[8٨]00\\s*\\+|\\+\\s*1[,،]?\\s?[8٨]00|١[،,]?٨٠٠\\s*\\+|أكثر من\\s*(1800|١[،,]?٨٠٠)",
+   "why": "never claim 1,800+ verses"
+  },
+  {
+   "id": "modern",
+   "pattern": "\\bmodern\\b|حديث(?:ة)?\\s*(?:الشعر|شعر)|الشعر الحديث",
+   "why": "never say 'modern'"
+  },
+  {
+   "id": "full_poem_promise",
+   "pattern": "full\\s+(?:qasida|poem|qaṣīda)|complete\\s+(?:qasida|poem)|القصيدة\\s+كاملة|كاملة\\s+القصيدة|القصيدة\\s+كاملةً",
+   "why": "no full-poem promises"
+  },
+  {
+   "id": "english_translation_label",
+   "pattern": "\\btranslation\\b|\\btranslated\\b|\\btrans\\.",
+   "why": "no English translation lines"
+  },
+  {
+   "id": "arberry",
+   "pattern": "arberry|آر?بري|أربري",
+   "why": "Arberry (1957) translations are post-1923 and restricted"
+  }
+ ],
+ "held_verses": {
+  "note": "Verses held by Scholar review. A post whose verse_ids include a held verse fails until the hold is cleared (status != 'held', with cleared_by/cleared_on recorded). 31 Dec 2026: Scholar reviewed the 8 verses flagged as linked to the wrong full poem (10, 206, 221, 612, 616, 987, 995, 1730) and ruled none should be hidden. 206, 221, 987, 995 and 1730 are not held. 10, 612 and 616 stay blocked only until their corrected citations are in. 202 stays blocked under pending_corrections.",
+  "verses": [
+   {
+    "verse_id": "10",
+    "status": "held",
+    "reason": "citation correction pending (Scholar, 31 Dec 2026): Mu'allaqa of Antara, v. 53 in his Diwan; also in Abu Zayd al-Qurashi's Jamhara. Remove 'v. 49 (al-Zawzani)'.",
+    "cleared_by": null,
+    "cleared_on": null
+   },
+   {
+    "verse_id": "612",
+    "status": "held",
+    "reason": "citation correction pending (Scholar, 31 Dec 2026): Diwan of Abu al-Ala al-Ma'arri, elegy «غير مجدٍ في ملّتي واعتقادي» (khafif), v. 2; not Luzum ma la Yalzam.",
+    "cleared_by": null,
+    "cleared_on": null
+   },
+   {
+    "verse_id": "616",
+    "status": "held",
+    "reason": "citation correction pending (Scholar, 31 Dec 2026): Diwan of Abu al-Ala al-Ma'arri, elegy «غير مجدٍ في ملّتي واعتقادي» (khafif), v. 6; not Luzum ma la Yalzam.",
+    "cleared_by": null,
+    "cleared_on": null
+   }
+  ],
+  "reviewed_not_held": {
+   "verse_ids": [
+    "206",
+    "221",
+    "987",
+    "995",
+    "1730"
+   ],
+   "ruled_by": "Noor Literary Scholar",
+   "ruled_on": "2026-12-31",
+   "note": "Scholar ruled these should not be held: 995 and 221 are linked to the right qasida (the Wikisource full-poem text omits them); 206 and 987 are accepted variant readings; 1730 was an error in the check."
+  }
+ }
+}

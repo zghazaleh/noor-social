@@ -46,6 +46,14 @@ pt.LOG = Path(_LOG_FH.name)
 _LOG_FH.close()
 pt.X_LEDGER = Path(tempfile.mkdtemp()) / "x-publish-ledger.jsonl"
 
+# These tests cover the pre-existing publish contract. The pre-publish QA gate
+# (scripts/prepublish_gate.py) is exercised in test_prepublish_gate.py; here it
+# is stubbed to pass so each older assertion still tests its own gate. The real
+# gate currently fails every queued row: the shared Scholar verse check is not
+# installed yet and the queued captions are not Arabic-only.
+_REAL_PREPUBLISH_GATE_CHECK = pt.prepublish_gate_check
+pt.prepublish_gate_check = lambda *a, **k: (True, "stubbed in test_post_today")
+
 
 def ok_head(_url: str) -> tuple[int | None, str]:
     return 200, "image/png"

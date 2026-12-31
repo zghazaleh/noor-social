@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نور الحكمة — خبر 4x5</title>
+<style>
+@font-face { font-family: "Amiri"; font-weight: 400; src: url("../../fonts/Amiri-Regular.ttf"); }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; src: url("../../fonts/IBMPlexSansArabic-Regular.ttf"); }
+:root, [data-theme="parchment"], [data-theme="default"] {
+  --background: #F7F5F0;
+  --card: #FFFFFF;
+  --ink: #1C1C1E;
+  --story: rgba(28,28,30,0.85);
+  --gloss: rgba(28,28,30,0.75);
+  --muted: #6B6B6B;
+  --gold: #D4A054;
+  --gold-ink: #8C6528;
+  --rule: rgba(212,160,84,0.50);
+  --watermark-opacity: 0.05;
+  --grain-opacity: 0.032;
+}
+html[data-theme="dark"], html[data-theme="default-dark"] {
+  --background: #1C1C1E;
+  --card: #2C2C2E;
+  --ink: #F7F5F0;
+  --story: rgba(242,240,235,0.85);
+  --gloss: rgba(242,240,235,0.75);
+  --muted: #ABABAB;
+  --gold: #D4A054;
+  --gold-ink: #D4A054;
+  --rule: rgba(212,160,84,0.38);
+  --watermark-opacity: 0.05;
+  --grain-opacity: 0.035;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:1080px; height:1350px; overflow:hidden; background:var(--background); }
+body, body * { letter-spacing:0; }
+#stage { position:relative; width:1080px; height:1350px; overflow:hidden; background:var(--background); color:var(--ink); }
+#panel { position:absolute; inset:0; overflow:hidden; }
+.khatam, .grain { position:absolute; inset:0; pointer-events:none; }
+.khatam { background:var(--gold); opacity:var(--watermark-opacity); z-index:0;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cpath fill='none' stroke='black' stroke-width='1' d='M26 26H70V70H26ZM48 17L79 48L48 79L17 48ZM48 0V17M48 79V96M0 48H17M79 48H96M0 22L22 0M74 0L96 22M96 74L74 96M22 96L0 74M26 26L11 11M70 26L85 11M70 70L85 85M26 70L11 85'/%3E%3C/svg%3E") center center / 216px 216px repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cpath fill='none' stroke='black' stroke-width='1' d='M26 26H70V70H26ZM48 17L79 48L48 79L17 48ZM48 0V17M48 79V96M0 48H17M79 48H96M0 22L22 0M74 0L96 22M96 74L74 96M22 96L0 74M26 26L11 11M70 26L85 11M70 70L85 85M26 70L11 85'/%3E%3C/svg%3E") center center / 216px 216px repeat;
+}
+.grain { display:none; background:var(--ink); opacity:var(--grain-opacity);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 0 -1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 240px 240px repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 0 -1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 240px 240px repeat;
+}
+.content { position:absolute; inset:96px; display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:1; }
+.column { width:880px; display:flex; flex-direction:column; align-items:center; text-align:center; direction:rtl; flex:none; }
+.kicker { width:100%; font:400 30px/1.6 "IBM Plex Sans Arabic",sans-serif; color:var(--gold-ink); }
+.story { width:100%; max-width:860px; font:400 40px/1.8 "IBM Plex Sans Arabic",sans-serif; color:var(--story); white-space:normal; text-wrap:balance; }
+.story .gloss { color:var(--gloss); font:inherit; white-space:nowrap; }
+.rule.rule-end { width:80px; height:2px; }
+.rule-end[hidden] { display:none; }
+.bridge { width:100%; font:400 36px/1.8 "Amiri",serif; color:var(--gold-ink); }
+.bridge[hidden] { display:none; }
+.bridge.placeholder { outline:1px dashed var(--gold); outline-offset:4px; }
+.rule { width:200px; height:2px; flex:none; background:var(--gold); }
+.verses { width:880px; flex:none; display:flex; flex-direction:column; gap:0; font-family:"Amiri",serif; font-weight:400; font-size:72px; line-height:2.1; letter-spacing:0; color:var(--ink); font-feature-settings:"kern","liga"; }
+.couplet { width:100%; flex:none; display:flex; flex-direction:column; gap:0; }
+.hem { display:block; width:100%; flex:none; white-space:nowrap; overflow:visible; text-wrap:nowrap; hyphens:none; padding:0; }
+.hem > span { display:inline; }
+.sadr { text-align:right; }
+.ajuz { text-align:left; }
+.poet { width:100%; font:400 40px/1.8 "Amiri",serif; color:var(--gold-ink); text-align:center; white-space:nowrap; }
+footer { width:100%; display:flex; flex-direction:column; align-items:center; gap:0; text-align:center; }
+.source { width:100%; font:400 26px/1.6 "IBM Plex Sans Arabic",sans-serif; color:var(--muted); text-align:center; text-wrap:balance; }
+.wordmark { display:flex; flex-direction:row; direction:rtl; align-items:center; justify-content:center; gap:10px; color:var(--ink); }
+.wordmark svg { width:28px; height:28px; color:var(--gold); flex:none; overflow:visible; }
+.wordmark span { font:400 30px/1.6 "Amiri",serif; }
+
+body.layer-content #stage, body.layer-content { background:transparent; }
+body.layer-content #panel { background:transparent; border-color:transparent; }
+html.layer-content { background:transparent; }
+body.layer-content .khatam, body.layer-content .grain { visibility:hidden; }
+body.layer-bg .content { visibility:hidden; }
+</style>
+</head>
+<body>
+<main id="stage">
+ <section id="panel">
+  <div class="khatam" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="content">
+   <article class="column" lang="ar" dir="rtl">
+    <div class="kicker" id="kicker">خبر</div>
+    <div class="story" id="story"></div>
+    <div class="bridge" id="bridge" hidden></div>
+    <div class="rule" id="rule" aria-hidden="true"></div>
+    <div class="verses" id="verses"></div>
+    <div class="rule rule-end" id="rule-end" aria-hidden="true" hidden></div>
+    <div class="poet" id="poet"></div>
+    <footer>
+      <div class="source" id="source"></div>
+      <div class="wordmark"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1"><rect x="5" y="5" width="14" height="14"/><rect x="5" y="5" width="14" height="14" transform="rotate(45 12 12)"/></g></svg><span>نور الحكمة</span></div>
+    </footer>
+   </article>
+  </div>
+ </section>
+</main>
+<script type="application/json" id="default-data">{"rank": 1, "story": "رَوى صاحبُ الأغاني أنّ هندًا [أمَّ الملك عمرو بن هند] قالت: «ناوليني يا ليلى ذلك الطبق»… فصاحت ليلى [أمُّ عمرو بن كلثوم]: «واذلّاه يا لتغلب!»، فوثب عمرو بن كلثوم إلى سيفٍ لعمرو بن هند… فضرب به رأس عمرو بن هند.", "poet": "عمرو بن كلثوم التغلبي", "footer": "مصدر الخبر: الأغاني، بإسناد عن أبي عمرو الشيباني وابن الكلبي.", "verses": [{"id": "212", "sadr": "بِأَيِّ مَشِيئَةٍ عَمْرَو بْنَ هِنْدٍ", "ajuz": "نَكُونُ لِقَيْلِكُمْ فِيهَا قَطِينَا"}, {"id": "214", "sadr": "تُهَدِّدُنَا وَتُوعِدُنَا رُوَيْدًا", "ajuz": "مَتَى كُنَّا لِأُمِّكَ مَقْتَوِينَا"}], "bridge": "ففي ذلك يقول عمرو بن كلثوم:", "storyTargetLines": 4}</script>
+<script>
+const $ = s => document.querySelector(s);
+const q = new URLSearchParams(location.search);
+const normalise = v => String(v ?? "").replace(/[\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+/gu, " ").trim();
+const requestedTheme = q.get("theme") || "parchment";
+const theme = ["dark","default-dark"].includes(requestedTheme) ? "dark" : "parchment";
+document.documentElement.dataset.theme = theme;
+const layer = q.get("layer") || "all";
+document.body.classList.add("layer-" + layer);
+document.documentElement.classList.add("layer-" + layer);
+
+function lineCount(el) {
+ const lines=[];
+ const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+ let node;
+ while((node=walker.nextNode())) {
+   const re=/\S+/gu;let m;
+   while((m=re.exec(node.textContent))) {
+     const r=document.createRange();
+     r.setStart(node,m.index);r.setEnd(node,m.index+m[0].length);
+     for(const x of r.getClientRects()) {
+       if(!x.width||!x.height)continue;
+       const c=(x.top+x.bottom)/2;
+       if(!lines.some(k=>Math.abs(k-c)<x.height*.5))lines.push(c);
+     }
+   }
+ }
+ return lines.length;
+}
+function inkBounds(el) {
+ if(el.id==="rule" || el.id==="rule-end") {
+   const r=el.getBoundingClientRect();
+   return {top:r.top,bottom:r.bottom,left:r.left,right:r.right};
+ }
+ const out={top:Infinity,bottom:-Infinity,left:Infinity,right:-Infinity};
+ function add(b){out.top=Math.min(out.top,b.top);out.bottom=Math.max(out.bottom,b.bottom);out.left=Math.min(out.left,b.left);out.right=Math.max(out.right,b.right);}
+ const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+ let node;
+ const cv=document.createElement("canvas").getContext("2d");
+ while((node=walker.nextNode())) {
+   const cs=getComputedStyle(node.parentElement);
+   cv.font=cs.fontWeight+" "+cs.fontSize+" "+cs.fontFamily;
+   cv.direction="rtl";
+   const text=node.textContent;
+   if(!text.trim())continue;
+   // Use whole single-line text to preserve shaping; split multiline paragraphs into words.
+   const whole=document.createRange();whole.selectNodeContents(node);
+   const wholeRects=[...whole.getClientRects()].filter(x=>x.width>0);
+   const pieces=[];
+   if(el.classList.contains("hem") || wholeRects.length===1 && lineCountParent(node)===1) {
+     pieces.push([0,text.length]);
+   } else {
+     const re=/\S+/gu;let m;
+     while((m=re.exec(text)))pieces.push([m.index,m.index+m[0].length]);
+   }
+   for(const [a,b] of pieces) {
+     const r=document.createRange();r.setStart(node,a);r.setEnd(node,b);
+     const rr=r.getBoundingClientRect();
+     const m=cv.measureText(text.slice(a,b));
+     const baseline=rr.top+m.fontBoundingBoxAscent;
+     add({top:baseline-m.actualBoundingBoxAscent,bottom:baseline+m.actualBoundingBoxDescent,
+          left:Math.min(rr.left,rr.right-m.actualBoundingBoxRight),
+          right:Math.max(rr.right,rr.left+m.actualBoundingBoxLeft)});
+   }
+ }
+ for(const svg of el.querySelectorAll("svg"))add(svg.getBoundingClientRect());
+ return out;
+}
+function lineCountParent(node) {
+ const re=/\S+/gu;let m;const lines=[];
+ while((m=re.exec(node.textContent))) {
+   const r=document.createRange();r.setStart(node,m.index);r.setEnd(node,m.index+m[0].length);
+   for(const x of r.getClientRects()) {
+     if(!x.width)continue;
+     const c=(x.top+x.bottom)/2;
+     if(!lines.some(k=>Math.abs(k-c)<x.height*.5))lines.push(c);
+   }
+ }
+ return lines.length;
+}
+
+const canvas = document.createElement("canvas");
+const ctx = canvas.getContext("2d");
+
+window.ready = (async()=>{
+ try {
+  const data = q.has("d") ? JSON.parse(q.get("d")) : JSON.parse($("#default-data").textContent);
+  if (!Array.isArray(data.verses) || data.verses.length<1 || data.verses.length>3) throw new Error("Expected one to three bayts.");
+  const storyText=normalise(data.story);
+  // Find overlapping protected phrases and names without changing the text.
+  const protectedRanges=[];
+  const patterns=[
+    /\[[^\[\]]*\]/gu,
+    /عمرو بن كلثوم|عمرو بن هند/gu,
+    /ليلى \[أمُّ عمرو بن كلثوم\]/gu,
+    /هندًا \[أمَّ الملك عمرو بن هند\]/gu
+  ];
+  for(const pattern of patterns) {
+    for(const m of storyText.matchAll(pattern)) protectedRanges.push([m.index,m.index+m[0].length]);
+  }
+  protectedRanges.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
+  const merged=[];
+  for(const r of protectedRanges) {
+    const last=merged[merged.length-1];
+    if(last && r[0]<last[1])last[1]=Math.max(last[1],r[1]);
+    else merged.push([...r]);
+  }
+  function appendGlosses(parent,text) {
+    for(const part of text.split(/(\[[^\[\]]*\])/gu)) {
+      if(!part)continue;
+      if(part.startsWith("[") && part.endsWith("]")) {
+        const gloss=document.createElement("span");
+        gloss.className="gloss";gloss.style.whiteSpace="nowrap";gloss.textContent=part;
+        parent.append(gloss);
+      } else parent.append(document.createTextNode(part));
+    }
+  }
+  let cursor=0;
+  for(const [start,end] of merged) {
+    if(start>cursor)$("#story").append(document.createTextNode(storyText.slice(cursor,start)));
+    const keep=document.createElement("span");
+    keep.className="keep-together";keep.style.whiteSpace="nowrap";
+    appendGlosses(keep,storyText.slice(start,end));
+    $("#story").append(keep);
+    cursor=end;
+  }
+  if(cursor<storyText.length)$("#story").append(document.createTextNode(storyText.slice(cursor)));
+  $("#poet").textContent=normalise(data.poet);
+  $("#source").textContent=normalise(data.footer ?? data.source);
+  const bridge=normalise(data.bridge ?? data.bridge_ar ?? data.bridge_line);
+  if(bridge) { $("#bridge").textContent=bridge; $("#bridge").hidden=false; }
+  else if(q.get("bridgePlaceholder")==="1") {
+    $("#bridge").textContent="[BRIDGE PLACEHOLDER]";
+    $("#bridge").hidden=false; $("#bridge").classList.add("placeholder");
+  }
+  for(const v of data.verses) {
+    const c=document.createElement("div"); c.className="couplet"; c.dataset.verseId=v.id ?? "";
+    for(const part of ["sadr","ajuz"]) {
+      const h=document.createElement("div"); h.className="hem "+part;
+      const s=document.createElement("span"); s.textContent=normalise(v[part]); h.append(s); c.append(h);
+    }
+    $("#verses").append(c);
+  }
+  await Promise.all([
+    document.fonts.load('400 20px "IBM Plex Sans Arabic"','خبر'),
+    document.fonts.load('400 36px "Amiri"','خبر')
+  ]);
+  await document.fonts.ready;
+  if ([...document.fonts].some(f=>f.status!=="loaded")) throw new Error("Font loading failed.");
+
+  const story=$("#story"), verses=$("#verses"), content=$(".content");
+  let ss=40;
+  // An optional target requests a shorter story layout; five lines remain supported.
+  if(data.storyTargetLines) {
+    const target=Math.min(5,Math.max(1,Number(data.storyTargetLines)||5));
+    while(lineCount(story)>target && ss>32) { ss=Math.max(32,ss-0.5); story.style.fontSize=ss+"px"; }
+    if(lineCount(story)>target) { ss=40; story.style.fontSize="40px"; }
+  }
+  while(lineCount(story)>5 && ss>32) { ss=Math.max(32,ss-0.5); story.style.fontSize=ss+"px"; }
+  if(lineCount(story)>5) throw new Error("Story exceeds five lines at 32px.");
+
+  function hemFits(h) {
+    const s=h.firstElementChild, r=h.getBoundingClientRect(), t=s.getBoundingClientRect();
+    const g=inkBounds(h);
+    return lineCount(s)===1 && t.left>=r.left-.5 && t.right<=r.right+.5 &&
+           g.left>=safeLeft() && g.right<=1080-safeLeft();
+  }
+  function safeLeft(){return 96;}
+  function verticalFits() {
+    const c=content.getBoundingClientRect(), a=$(".column").getBoundingClientRect();
+    return a.top>=c.top-.5 && a.bottom<=c.bottom+.5;
+  }
+
+  // Line boxes include generous leading for tashkeel. Trim only their unused
+  // outer leading in the layout, and space the visible glyphs directly.
+  // Nothing is clipped: every text element keeps overflow visible.
+  const wide=document.documentElement.clientHeight===1920;
+  const single=data.verses.length===1;
+  $("#rule-end").hidden=!single;
+  if(single)document.querySelector(".column").classList.add("single");
+  const leaves=[
+    [$("#kicker"),0],
+    [story,wide?26:20],
+    [$("#bridge"),wide?36:26],
+    [$("#rule"),wide?30:22],
+    ...[...document.querySelectorAll(".hem")].map((h,i)=>[h,i===0?(wide?36:26):(i%2===1?8:56)]),
+    [$("#rule-end"),wide?52:44],
+    [$("#poet"),single?(wide?40:36):(wide?42:30)],
+    [$("#source"),wide?48:34],
+    [$(".wordmark"),wide?18:14]
+  ].filter(([e])=>!e.hidden);
+  if($("#bridge").hidden) {
+    leaves.find(([e])=>e.id==="rule")[1]=wide?36:28;
+  }
+
+  function layout(factor) {
+    // Reset all margins before measuring.
+    for(const [e] of leaves){e.style.marginTop="0px";e.style.marginBottom="0px";}
+    const measurements=leaves.map(([e,gap])=>{
+      const r=e.getBoundingClientRect(),g=inkBounds(e);
+      return {e,gap,top:g.top-r.top,bottom:r.bottom-g.bottom};
+    });
+    measurements.forEach((m,i)=>{
+      const fixed=m.e.classList.contains("hem") && i>0 &&
+          leaves[i-1][0].classList.contains("hem");
+      const gap=fixed?m.gap:m.gap*factor;
+      m.e.style.marginTop=(gap-m.top).toFixed(2)+"px";
+      m.e.style.marginBottom=(-m.bottom).toFixed(2)+"px";
+    });
+  }
+
+  const three=data.verses.length===3;
+  let vs=three?56:(single?76:72);
+  const floor=three?56:60;
+  verses.style.fontSize=vs+"px";
+  while(![...document.querySelectorAll(".hem")].every(hemFits) && vs>floor) {
+    vs=Math.max(floor,vs-.5); verses.style.fontSize=vs+"px";
+  }
+  if(![...document.querySelectorAll(".hem")].every(hemFits)) throw new Error("Hemistich does not fit at minimum verse size.");
+
+  if(single) {
+    leaves.find(([e])=>e===document.querySelector(".hem"))[1]=wide?52:44;
+    document.querySelector(".hem.ajuz").style.setProperty("letter-spacing","0");
+    leaves.find(([e])=>e.classList.contains("ajuz"))[1]=20;
+  }
+  let factor=single?(wide?1.25:1.15):1;
+  layout(factor);
+  while(!verticalFits() && factor>.75) {
+    factor=Math.max(.75,+(factor-.05).toFixed(2));
+    layout(factor);
+  }
+  // Prefer reducing the story slightly, within its allowed range, before
+  // reducing the verse below 72px.
+  while(!verticalFits() && ss>32) {
+    ss=Math.max(32,ss-1);story.style.fontSize=ss+"px";layout(factor);
+  }
+  while(!verticalFits() && vs>floor) {
+    vs=Math.max(floor,vs-.5);verses.style.fontSize=vs+"px";layout(factor);
+  }
+  while(!verticalFits() && factor>.55) {
+    factor=Math.max(.55,+(factor-.05).toFixed(2));
+    layout(factor);
+  }
+  if(!verticalFits()) throw new Error("Content does not fit inside the safe area.");
+  document.body.dataset.spacingFactor=String(factor);
+  window.cardData=data;
+  document.body.dataset.ready="1";
+ } catch(e) {
+   document.body.dataset.error=String(e.stack||e);
+   console.error(e);
+ }
+})();
+</script>
+</body>
+</html>

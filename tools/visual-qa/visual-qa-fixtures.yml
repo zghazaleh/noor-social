@@ -1,0 +1,36 @@
+# NEEDS REVIEW — not enabled for required checks. Runs the visual QA regression fixtures only.
+name: Visual QA gate fixtures (needs review)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tools/visual-qa/**"
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/visual-qa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow numpy
+      - run: npm ci
+      - name: Regression fixtures
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node src/cli.mjs fixtures --out fixture-results
+      - name: Check 8 adapter tests
+        run: node fixtures/adapter/adapter-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-qa-fixtures
+          path: tools/visual-qa/fixture-results

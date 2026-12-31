@@ -1,0 +1,115 @@
+{
+  "status": "PASS",
+  "rows": [
+    {
+      "name": "missing bundle -> fail closed",
+      "ok": true,
+      "detail": "check_verses() not available"
+    },
+    {
+      "name": "bundle header commit + corpus hash recorded",
+      "ok": true,
+      "detail": "{\"provider\":\"check-verses-bundle\",\"path\":\"/workspace/noor-visual-qa/product-bundle/check-verses.bundle.mjs\",\"commit\":\"d9d7616c24070790543d627a2bbfb6294a3bc4cb\",\"corpusHash\":\"3a87d92585cadc10406d7c7b4cde115d7185ed419461a98e75027574f437ffb4\",\"bundleSha256\":\"0814d231c8c0f087e82c4981ddef885478c231e400922db460d6f7a537923436\"}"
+    },
+    {
+      "name": "case clean_two_lines_212",
+      "ok": true,
+      "detail": "expected PASS, got PASS exit 0"
+    },
+    {
+      "name": "case clean_slash_caption_201",
+      "ok": true,
+      "detail": "expected PASS, got PASS exit 0"
+    },
+    {
+      "name": "case clean_three_dots_1842",
+      "ok": true,
+      "detail": "expected PASS, got PASS exit 0"
+    },
+    {
+      "name": "case clean_run_on_single_space_212",
+      "ok": true,
+      "detail": "expected PASS, got PASS exit 0"
+    },
+    {
+      "name": "case card1_published_text_201_202",
+      "ok": true,
+      "detail": "expected PASS, got PASS exit 0"
+    },
+    {
+      "name": "case card1_corrected_text_212_214",
+      "ok": true,
+      "detail": "expected PASS, got PASS exit 0"
+    },
+    {
+      "name": "case verse580_text",
+      "ok": true,
+      "detail": "expected PASS, got PASS exit 0"
+    },
+    {
+      "name": "case one_haraka_212",
+      "ok": true,
+      "detail": "expected FAIL, got FAIL exit 1"
+    },
+    {
+      "name": "case unvowelled_212",
+      "ok": true,
+      "detail": "expected FAIL, got FAIL exit 1"
+    },
+    {
+      "name": "case orphan_leading_fatha_212",
+      "ok": true,
+      "detail": "expected FAIL, got FAIL exit 1"
+    },
+    {
+      "name": "case withdrawn_verse_557",
+      "ok": true,
+      "detail": "expected FAIL, got FAIL exit 1"
+    },
+    {
+      "name": "case unrecognised_verse_line_batch_rasm",
+      "ok": true,
+      "detail": "expected FAIL, got FAIL exit 1"
+    },
+    {
+      "name": "case arabic_prose_no_verse",
+      "ok": true,
+      "detail": "expected PASS, got PASS exit 0"
+    },
+    {
+      "name": "case english_only",
+      "ok": true,
+      "detail": "expected PASS, got PASS exit 0"
+    },
+    {
+      "name": "adapter: correct verse 212 passes",
+      "ok": true,
+      "detail": "PASS"
+    },
+    {
+      "name": "adapter: verse 212 text tagged data-verse-id=214 fails as id_mismatch",
+      "ok": true,
+      "detail": "[{\"verseId\":\"214\",\"kind\":\"id_mismatch\",\"recognisedIds\":[\"212\"],\"detail\":\"data-verse-id 214 but check_verses recognised [\\\"212\\\"]\"}]"
+    },
+    {
+      "name": "adapter: one wrong haraka fails as vowel_marks_mismatch",
+      "ok": true,
+      "detail": "[{\"verseId\":\"212\",\"kind\":\"vowel_marks_mismatch\",\"recognisedIds\":[\"212\"],\"detail\":null}]"
+    },
+    {
+      "name": "stub: one wrong haraka fails as vowel_marks_mismatch",
+      "ok": true,
+      "detail": "[{\"verseId\":\"212\",\"kind\":\"vowel_marks_mismatch\",\"recognisedIds\":null,\"detail\":\"same letters, different tashkeel\"}]"
+    },
+    {
+      "name": "stub: unknown verse fails as not_in_corpus",
+      "ok": true,
+      "detail": "[{\"verseId\":\"99999\",\"kind\":\"not_in_corpus\",\"recognisedIds\":null,\"detail\":\"id not in corpus\"}]"
+    },
+    {
+      "name": "card with hemistichs but no data-verse-id fails",
+      "ok": true,
+      "detail": "card shows verse hemistichs but no element carries data-verse-id, so fidelity cannot be verified"
+    }
+  ]
+}

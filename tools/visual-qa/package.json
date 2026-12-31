@@ -1,0 +1,10 @@
+{
+  "name": "noor-visual-qa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Automated visual QA gate for Noor Al Hikmah cards, Reels, website and Expo web export",
+  "bin": { "noor-visual-qa": "src/cli.mjs" },
+  "scripts": { "fixtures": "node src/cli.mjs fixtures" },
+  "dependencies": { "puppeteer-core": "^23.0.0" }
+}

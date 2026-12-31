@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>synthetic fixture</title>
+<style>
+@font-face { font-family: "Amiri"; font-weight: 400; src: url("../../fonts/Amiri-Regular.ttf"); }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; src: url("../../fonts/IBMPlexSansArabic-Regular.ttf"); }
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:1080px; height:1350px; overflow:hidden; }
+body { background:#F7F5F0; color:#1C1C1E; letter-spacing:0; }
+body.dark { background:#1C1C1E; color:#F7F5F0; }
+#stage { position:relative; width:1080px; height:1350px; overflow:hidden; }
+.khatam { position:absolute; inset:0; background:#D4A054; opacity:0.05; pointer-events:none;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cpath fill='none' stroke='black' stroke-width='1' d='M26 26H70V70H26ZM48 17L79 48L48 79L17 48ZM48 0V17M48 79V96M0 48H17M79 48H96'/%3E%3C/svg%3E") center / 216px 216px repeat; }
+.content { position:absolute; inset:96px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.column { width:880px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+.story { width:100%; font:400 40px/1.8 "IBM Plex Sans Arabic", sans-serif; text-align:center; }
+.verses { width:100%; font:400 64px/2.1 "Amiri", serif; margin-top:40px; }
+.couplet { width:100%; }
+.hem { display:block; width:100%; white-space:nowrap; letter-spacing:0; }
+.sadr { text-align:right; }
+.ajuz { text-align:left; }
+.poet { font:400 40px/1.8 "Amiri", serif; color:#8C6528; margin-top:40px; }
+body.dark .poet { color:#D4A054; }
+.pill { display:inline-block; margin-top:30px; padding:6px 28px; border-radius:30px; font:400 28px/1.6 "IBM Plex Sans Arabic", sans-serif; background:#E9E6DF; color:#1C1C1E; }
+.layer-content .khatam { display:none; }
+.layer-content, .layer-content body, html.layer-content, html.layer-content body { background:transparent !important; }
+.verses { line-height:1.2; } .hem { overflow:hidden; line-height:1.2; }
+</style></head>
+<body>
+<div id="stage">
+  <div class="khatam" data-watermark aria-hidden="true"></div>
+  <div class="content"><article class="column">
+    <div class="story" id="story"></div>
+    <div class="verses" id="verses"></div>
+    <div class="poet" id="poet"></div>
+    <div class="pill" id="pill" hidden></div>
+  </article></div>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+const data = q.get("d") ? JSON.parse(decodeURIComponent(q.get("d"))) : {};
+if (q.get("theme") === "dark") document.body.classList.add("dark");
+if (q.get("layer") === "content") { document.documentElement.classList.add("layer-content"); document.body.classList.add("layer-content"); }
+document.getElementById("story").textContent = data.story || "";
+document.getElementById("poet").textContent = data.poet || "";
+if (data.pill) { const p = document.getElementById("pill"); p.hidden = false; p.textContent = data.pill; }
+const V = document.getElementById("verses");
+for (const v of data.verses || []) {
+  const c = document.createElement("div"); c.className = "couplet"; c.dataset.verseId = v.id;
+  for (const part of ["sadr", "ajuz"]) {
+    const h = document.createElement("div"); h.className = "hem " + part; h.dataset.hemistich = part;
+    const s = document.createElement("span"); s.textContent = v[part]; h.append(s); c.append(h);
+  }
+  V.append(c);
+}
+document.fonts.ready.then(() => { document.body.dataset.ready = "1"; });
+</script>
+</body></html>

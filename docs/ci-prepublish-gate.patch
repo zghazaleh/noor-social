@@ -1,0 +1,11 @@
+--- a/.github/workflows/ci.yml	2026-12-31 20:01:25.727842716 +0400
++++ b/.github/workflows/ci.yml	2026-12-31 20:07:44.407235830 +0400
+@@ -26,6 +26,8 @@
+         env:
+           CARD_BASE_URL: https://nooralhikmah.com/
+         run: python3 -m unittest test_post_today.py -v
++      - name: Pre-publish QA gate eval set
++        run: python3 -m unittest test_prepublish_gate.py -v
+       - name: Preflight next 14 days (shape only)
+         env:
+           CARD_BASE_URL: https://nooralhikmah.com/

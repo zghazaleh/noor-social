@@ -1,0 +1,174 @@
+{
+ "note": "Pre-publish gate eval set. 'bad' cases MUST fail; 'good' cases MUST pass. The shared Scholar verse check is mocked in tests (tests/test_prepublish_gate.py) because it is not installed yet.",
+ "cases": [
+  {
+   "name": "khabar card 1 as published (verses 201/202, no linkage sign-off)",
+   "kind": "bad",
+   "post": "bad-khabar-1-as-published.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "story_card_verse_mismatch",
+    "pending_correction",
+    "manifest_missing"
+   ]
+  },
+  {
+   "name": "English-captioned daily post (queue caption for 31)",
+   "kind": "bad",
+   "post": "bad-english-caption.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "caption_not_arabic_only"
+   ]
+  },
+  {
+   "name": "X post carrying an English translation (42)",
+   "kind": "bad",
+   "post": "bad-english-translation-post.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "caption_not_arabic_only"
+   ]
+  },
+  {
+   "name": "mis-vowelled verse 31",
+   "kind": "bad",
+   "post": "bad-misvowelled-verse.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "verse_diacritics_mismatch"
+   ]
+  },
+  {
+   "name": "duplicate: verse 31 already on Instagram feed",
+   "kind": "bad",
+   "post": "bad-duplicate-daily-31.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "verse_already_posted"
+   ]
+  },
+  {
+   "name": "duplicate: published khabar 1 image re-posted",
+   "kind": "bad",
+   "post": "bad-duplicate-khabar-1-media.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "media_already_posted"
+   ]
+  },
+  {
+   "name": "held poet: Ahmad Shawqi (1260)",
+   "kind": "bad",
+   "post": "bad-held-poet-shawqi.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "held_poet",
+    "verse_not_verified"
+   ]
+  },
+  {
+   "name": "Arberry (1957) translation cited",
+   "kind": "bad",
+   "post": "bad-arberry-translation.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "banned_phrase:arberry"
+   ]
+  },
+  {
+   "name": "verse 202 pending correction (الْحُصُّ)",
+   "kind": "bad",
+   "post": "bad-verse-202-pending-correction.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "pending_correction"
+   ]
+  },
+  {
+   "name": "khabar redo missing chief_of_staff_final_check",
+   "kind": "bad",
+   "post": "bad-khabar-missing-cos.json",
+   "manifest": "manifest-missing-cos.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "chief_of_staff_final_check_missing"
+   ]
+  },
+  {
+   "name": "khabar redo with design hash of a different render",
+   "kind": "bad",
+   "post": "bad-khabar-design-hash-mismatch.json",
+   "manifest": "manifest-design-hash-mismatch.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "design_render_passed_hash_mismatch"
+   ]
+  },
+  {
+   "name": "first post of a format without owner_first_post_ok",
+   "kind": "bad",
+   "post": "bad-khabar-first-post-no-owner.json",
+   "manifest": "manifest-first-post-no-owner.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "owner_first_post_ok_missing"
+   ]
+  },
+  {
+   "name": "khabar card 5 (rejected linkage)",
+   "kind": "bad",
+   "post": "bad-khabar-5-rejected.json",
+   "manifest": "manifest-khabar-1-redo-signed.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "story_card_rejected"
+   ]
+  },
+  {
+   "name": "khabar card 2 citing 226 and 227 (must be 226 only)",
+   "kind": "bad",
+   "post": "bad-khabar-2-wrong-verses.json",
+   "manifest": "manifest-khabar-1-redo-signed.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "story_card_verse_mismatch"
+   ]
+  },
+  {
+   "name": "khabar card 1 citing only 212 (must be 212 and 214)",
+   "kind": "bad",
+   "post": "bad-khabar-1-only-212.json",
+   "manifest": "manifest-khabar-1-redo-signed.json",
+   "expect": "FAIL",
+   "expect_reasons": [
+    "story_card_verse_mismatch"
+   ]
+  },
+  {
+   "name": "daily verse card 58, Arabic-only caption",
+   "kind": "good",
+   "post": "good-daily-verse-58.json",
+   "expect": "PASS"
+  },
+  {
+   "name": "X draft for 9, Arabic-only",
+   "kind": "good",
+   "post": "good-daily-verse-9-x.json",
+   "expect": "PASS"
+  },
+  {
+   "name": "daily reel for 42, Arabic-only",
+   "kind": "good",
+   "post": "good-daily-reel-42.json",
+   "expect": "PASS"
+  },
+  {
+   "name": "khabar card 1 redo with 212/214 and all sign-offs",
+   "kind": "good",
+   "post": "good-khabar-1-redo-signed.json",
+   "manifest": "manifest-khabar-1-redo-signed.json",
+   "expect": "PASS"
+  }
+ ]
+}

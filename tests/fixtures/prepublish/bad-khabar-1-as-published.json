@@ -1,0 +1,14 @@
+{
+ "id": "khabar-1-as-published",
+ "channel": "instagram_feed",
+ "format": "khabar",
+ "card_id": "1",
+ "verse_ids": [
+  "201",
+  "202"
+ ],
+ "caption": "روى صاحبُ الأغاني أنّ ليلى أمَّ عمرو بن كلثوم صاحت: وا ذُلّاه يا لَتغلب،\nلمّا طلبت إليها هندٌ أن تُناولها الطَّبَق، فوثب عمرٌو إلى سيف عمرو بن هند فقتله.\n\nأَلاَ هُبِّي بِصَحْنِكِ فَاصْبَحِينَا\nوَلاَ تُبْقِي خُمُورَ الأَنْدَرِينَا\n\nمُشَعْشَعَةً كَأَنَّ الْحُصُّ فِيهَا\nإِذَا مَا الْمَاءُ خَالَطَهَا سَخِينَا\n\n— عمرو بن كلثوم التغلبي\n\nمصدر الخبر: كتاب الأغاني، أبو الفرج الأصبهاني (ت 356هـ)، ج11، ص55–56\nالسند: الأغاني، بإسناد عن أبي عمرو الشيباني وابن الكلبي.\n\nhttps://nooralhikmah.com/poems/201\n\nاستمع إلى الإلقاء في تطبيق نور الحكمة على iOS\n\n#نور_الحكمة #الشعر_العربي #عمرو_بن_كلثوم #المعلقات #ClassicalArabicPoetry #ArabicPoetry\n",
+ "media_path": "khabar-1-feed-as-published.jpg",
+ "media_sha256": "6b987049ee13a022e8d624daf699f9b34f6e0a2d0c290c9e620d8a61f1090859",
+ "note": "Khabar card 1 exactly as published on Instagram feed 2026-12-31 19:32 GST. No sign-off manifest existed."
+}

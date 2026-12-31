@@ -1,0 +1,13 @@
+{
+ "id": "khabar-first-post-no-owner",
+ "channel": "instagram_feed",
+ "format": "khabar",
+ "card_id": "1",
+ "verse_ids": [
+  "212",
+  "214"
+ ],
+ "caption": "روى صاحبُ الأغاني…\n\nففي ذلك يقول عمرو بن كلثوم:\n\nبِأَيِّ مَشِيئَةٍ عَمْرَو بْنَ هِنْدٍ\nنَكُونُ لِقَيْلِكُمْ فِيهَا قَطِينَا\n\nتُهَدِّدُنَا وَتُوعِدُنَا رُوَيْدًا\nمَتَى كُنَّا لِأُمِّكَ مَقْتَوِينَا\n\n— عمرو بن كلثوم\n\nhttps://nooralhikmah.com/poems/212\n\n#نور_الحكمة #الشعر_العربي #عمرو_بن_كلثوم",
+ "media_path": "placeholder-render-b.png",
+ "note": "Shape of a corrected khabar card 1 (verses 212, 214). The story line is a placeholder; the image is a placeholder render, not a Design render. Sign-offs are eval fixtures only."
+}

@@ -1,0 +1,1339 @@
+{
+ "note": "Snapshot of the live verified allowlist (333 pre-1923 classical verses) from content/poems/authenticated-ids.json in the private repo zghazaleh/Noor-Al-Hikmah-V1.1. IDs and poet attribution only; no verse text. Used by scripts/prepublish_gate.py for verse-id membership and held-poet checks. Verse text matching is delegated to the shared Scholar check (scripts/verse_check_adapter.py).",
+ "source": "zghazaleh/Noor-Al-Hikmah-V1.1 content/poems/authenticated-ids.json",
+ "count": 333,
+ "verses": {
+  "1": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "2": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "3": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "5": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "6": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "8": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "9": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "10": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "11": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "12": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "13": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "14": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "15": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "16": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "17": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "18": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "19": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "20": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'ah"
+  },
+  "21": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'ah"
+  },
+  "22": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'ah"
+  },
+  "23": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'ah"
+  },
+  "24": {
+   "poet_id": "al-khansa",
+   "poet": "Al-Khansa"
+  },
+  "25": {
+   "poet_id": "al-khansa",
+   "poet": "Al-Khansa"
+  },
+  "26": {
+   "poet_id": "al-khansa",
+   "poet": "Al-Khansa"
+  },
+  "27": {
+   "poet_id": "al-khansa",
+   "poet": "Al-Khansa"
+  },
+  "28": {
+   "poet_id": "abu-nuwas",
+   "poet": "Abu Nuwas"
+  },
+  "29": {
+   "poet_id": "abu-nuwas",
+   "poet": "Abu Nuwas"
+  },
+  "31": {
+   "poet_id": "al-asha",
+   "poet": "Al-A'sha"
+  },
+  "33": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "34": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "35": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "36": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "37": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "38": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "39": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "41": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "42": {
+   "poet_id": "abu-firas",
+   "poet": "Abu Firas al-Hamdani"
+  },
+  "44": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "45": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "46": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "47": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "48": {
+   "poet_id": "al-maarri",
+   "poet": "Abu al-Ala al-Ma'arri"
+  },
+  "49": {
+   "poet_id": "al-maarri",
+   "poet": "Abu al-Ala al-Ma'arri"
+  },
+  "53": {
+   "poet_id": "al-maarri",
+   "poet": "Abu al-Ala al-Ma'arri"
+  },
+  "56": {
+   "poet_id": "al-maarri",
+   "poet": "Abu al-Ala al-Ma'arri"
+  },
+  "57": {
+   "poet_id": "ibn-al-farid",
+   "poet": "Ibn al-Farid"
+  },
+  "58": {
+   "poet_id": "ibn-arabi",
+   "poet": "Ibn Arabi"
+  },
+  "59": {
+   "poet_id": "ibn-arabi",
+   "poet": "Ibn Arabi"
+  },
+  "62": {
+   "poet_id": "ibn-arabi",
+   "poet": "Ibn Arabi"
+  },
+  "78": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "79": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "80": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "81": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "82": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "83": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "85": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "86": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "88": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "90": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'ah"
+  },
+  "99": {
+   "poet_id": "abu-nuwas",
+   "poet": "Abu Nuwas"
+  },
+  "107": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "108": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "112": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "113": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "114": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "116": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "117": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "118": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "119": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "120": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "121": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "123": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "124": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "125": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "130": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "132": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "136": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "144": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "147": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "150": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "159": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "160": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "162": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "164": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "165": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "168": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "169": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "174": {
+   "poet_id": "zuhayr",
+   "poet": "Zuhayr ibn Abi Sulma"
+  },
+  "176": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "177": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "179": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "180": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "181": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "182": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "183": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "184": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "185": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "186": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "187": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "188": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "189": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "192": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "193": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "194": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "195": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "196": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "197": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "198": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "199": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "201": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "202": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "204": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "205": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "206": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "208": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "209": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "210": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "211": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "212": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "213": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "214": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "215": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "217": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "218": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "219": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "220": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "221": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "222": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "223": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "224": {
+   "poet_id": "amr-ibn-kulthum",
+   "poet": "Amr ibn Kulthum"
+  },
+  "226": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "227": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "228": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "229": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "230": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "231": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "232": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "233": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "234": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "236": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "238": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "239": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "241": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "243": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "247": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "249": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "253": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'a"
+  },
+  "257": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'a"
+  },
+  "260": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'a"
+  },
+  "261": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'a"
+  },
+  "263": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'a"
+  },
+  "266": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'a"
+  },
+  "268": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'a"
+  },
+  "270": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'a"
+  },
+  "271": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'a"
+  },
+  "272": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'a"
+  },
+  "279": {
+   "poet_id": "labid",
+   "poet": "Labid ibn Rabi'a"
+  },
+  "281": {
+   "poet_id": "al-khansa",
+   "poet": "Al-Khansa"
+  },
+  "286": {
+   "poet_id": "al-khansa",
+   "poet": "Al-Khansa"
+  },
+  "288": {
+   "poet_id": "al-khansa",
+   "poet": "Al-Khansa"
+  },
+  "290": {
+   "poet_id": "al-khansa",
+   "poet": "Al-Khansa"
+  },
+  "297": {
+   "poet_id": "al-khansa",
+   "poet": "Al-Khansa"
+  },
+  "312": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "313": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "315": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "317": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "318": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "319": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "320": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "321": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "322": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "323": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "326": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "328": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "330": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "338": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "341": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "342": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "343": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "344": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "345": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "346": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "347": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "348": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "349": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "350": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "351": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "352": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "353": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "354": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "355": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "356": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "365": {
+   "poet_id": "kaab-ibn-zuhayr",
+   "poet": "Ka'b ibn Zuhayr"
+  },
+  "371": {
+   "poet_id": "al-asha",
+   "poet": "Al-A'sha"
+  },
+  "373": {
+   "poet_id": "al-asha",
+   "poet": "Al-A'sha"
+  },
+  "376": {
+   "poet_id": "al-asha",
+   "poet": "Al-A'sha"
+  },
+  "403": {
+   "poet_id": "jarir",
+   "poet": "Jarir"
+  },
+  "404": {
+   "poet_id": "jarir",
+   "poet": "Jarir"
+  },
+  "405": {
+   "poet_id": "jarir",
+   "poet": "Jarir"
+  },
+  "406": {
+   "poet_id": "jarir",
+   "poet": "Jarir"
+  },
+  "407": {
+   "poet_id": "jarir",
+   "poet": "Jarir"
+  },
+  "409": {
+   "poet_id": "jarir",
+   "poet": "Jarir"
+  },
+  "452": {
+   "poet_id": "al-farazdaq",
+   "poet": "Al-Farazdaq"
+  },
+  "453": {
+   "poet_id": "al-farazdaq",
+   "poet": "Al-Farazdaq"
+  },
+  "454": {
+   "poet_id": "al-farazdaq",
+   "poet": "Al-Farazdaq"
+  },
+  "458": {
+   "poet_id": "al-farazdaq",
+   "poet": "Al-Farazdaq"
+  },
+  "493": {
+   "poet_id": "al-farazdaq",
+   "poet": "Al-Farazdaq"
+  },
+  "501": {
+   "poet_id": "umar-ibn-abi-rabia",
+   "poet": "Umar ibn Abi Rabi'ah"
+  },
+  "555": {
+   "poet_id": "abu-nuwas",
+   "poet": "Abu Nuwas"
+  },
+  "580": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "586": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "590": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "591": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "592": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "593": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "594": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "596": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "598": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "599": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "600": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "602": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "604": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "612": {
+   "poet_id": "al-maarri",
+   "poet": "Al-Ma'arri"
+  },
+  "613": {
+   "poet_id": "al-maarri",
+   "poet": "Al-Ma'arri"
+  },
+  "616": {
+   "poet_id": "al-maarri",
+   "poet": "Al-Ma'arri"
+  },
+  "617": {
+   "poet_id": "al-maarri",
+   "poet": "Al-Ma'arri"
+  },
+  "618": {
+   "poet_id": "al-maarri",
+   "poet": "Al-Ma'arri"
+  },
+  "619": {
+   "poet_id": "al-maarri",
+   "poet": "Al-Ma'arri"
+  },
+  "621": {
+   "poet_id": "al-maarri",
+   "poet": "Al-Ma'arri"
+  },
+  "623": {
+   "poet_id": "al-maarri",
+   "poet": "Al-Ma'arri"
+  },
+  "626": {
+   "poet_id": "al-maarri",
+   "poet": "Al-Ma'arri"
+  },
+  "641": {
+   "poet_id": "al-buhturi",
+   "poet": "Al-Buhturi"
+  },
+  "670": {
+   "poet_id": "ibn-al-rumi",
+   "poet": "Ibn al-Rumi"
+  },
+  "672": {
+   "poet_id": "ibn-al-rumi",
+   "poet": "Ibn al-Rumi"
+  },
+  "676": {
+   "poet_id": "ibn-al-rumi",
+   "poet": "Ibn al-Rumi"
+  },
+  "677": {
+   "poet_id": "ibn-al-rumi",
+   "poet": "Ibn al-Rumi"
+  },
+  "731": {
+   "poet_id": "ibn-zaydun",
+   "poet": "Ibn Zaydun"
+  },
+  "732": {
+   "poet_id": "ibn-zaydun",
+   "poet": "Ibn Zaydun"
+  },
+  "733": {
+   "poet_id": "ibn-zaydun",
+   "poet": "Ibn Zaydun"
+  },
+  "734": {
+   "poet_id": "ibn-zaydun",
+   "poet": "Ibn Zaydun"
+  },
+  "736": {
+   "poet_id": "ibn-zaydun",
+   "poet": "Ibn Zaydun"
+  },
+  "737": {
+   "poet_id": "ibn-zaydun",
+   "poet": "Ibn Zaydun"
+  },
+  "740": {
+   "poet_id": "ibn-zaydun",
+   "poet": "Ibn Zaydun"
+  },
+  "741": {
+   "poet_id": "ibn-zaydun",
+   "poet": "Ibn Zaydun"
+  },
+  "761": {
+   "poet_id": "ibn-khafaja",
+   "poet": "Ibn Khafaja"
+  },
+  "791": {
+   "poet_id": "wallada",
+   "poet": "Wallada bint al-Mustakfi"
+  },
+  "794": {
+   "poet_id": "wallada",
+   "poet": "Wallada bint al-Mustakfi"
+  },
+  "795": {
+   "poet_id": "wallada",
+   "poet": "Wallada bint al-Mustakfi"
+  },
+  "796": {
+   "poet_id": "wallada",
+   "poet": "Wallada bint al-Mustakfi"
+  },
+  "855": {
+   "poet_id": "al-hallaj",
+   "poet": "Al-Hallaj"
+  },
+  "891": {
+   "poet_id": "ibn-al-farid",
+   "poet": "Ibn al-Farid"
+  },
+  "892": {
+   "poet_id": "ibn-al-farid",
+   "poet": "Ibn al-Farid"
+  },
+  "893": {
+   "poet_id": "ibn-al-farid",
+   "poet": "Ibn al-Farid"
+  },
+  "894": {
+   "poet_id": "ibn-al-farid",
+   "poet": "Ibn al-Farid"
+  },
+  "896": {
+   "poet_id": "ibn-al-farid",
+   "poet": "Ibn al-Farid"
+  },
+  "897": {
+   "poet_id": "ibn-al-farid",
+   "poet": "Ibn al-Farid"
+  },
+  "898": {
+   "poet_id": "ibn-al-farid",
+   "poet": "Ibn al-Farid"
+  },
+  "904": {
+   "poet_id": "ibn-al-farid",
+   "poet": "Ibn al-Farid"
+  },
+  "975": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "979": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "983": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "984": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "987": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "995": {
+   "poet_id": "antarah",
+   "poet": "Antarah ibn Shaddad"
+  },
+  "1007": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1015": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1026": {
+   "poet_id": "abu-tammam",
+   "poet": "Abu Tammam"
+  },
+  "1027": {
+   "poet_id": "abu-tammam",
+   "poet": "Abu Tammam"
+  },
+  "1029": {
+   "poet_id": "abu-tammam",
+   "poet": "Abu Tammam"
+  },
+  "1030": {
+   "poet_id": "abu-tammam",
+   "poet": "Abu Tammam"
+  },
+  "1037": {
+   "poet_id": "ibn-al-rumi",
+   "poet": "Ibn al-Rumi"
+  },
+  "1040": {
+   "poet_id": "ibn-al-rumi",
+   "poet": "Ibn al-Rumi"
+  },
+  "1045": {
+   "poet_id": "abu-nuwas",
+   "poet": "Abu Nuwas"
+  },
+  "1049": {
+   "poet_id": "umar-ibn-abi-rabia",
+   "poet": "Umar ibn Abi Rabi'ah"
+  },
+  "1052": {
+   "poet_id": "al-farazdaq",
+   "poet": "Al-Farazdaq"
+  },
+  "1053": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "1054": {
+   "poet_id": "hassan-ibn-thabit",
+   "poet": "Hassan ibn Thabit"
+  },
+  "1071": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "1078": {
+   "poet_id": "al-asha",
+   "poet": "Al-A'sha"
+  },
+  "1087": {
+   "poet_id": "wallada",
+   "poet": "Wallada bint al-Mustakfi"
+  },
+  "1088": {
+   "poet_id": "al-sharif-al-radi",
+   "poet": "Al-Sharif al-Radi"
+  },
+  "1098": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1105": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1107": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1108": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1115": {
+   "poet_id": "al-samawal",
+   "poet": "Al-Samaw'al ibn Adiya"
+  },
+  "1116": {
+   "poet_id": "al-samawal",
+   "poet": "Al-Samaw'al ibn Adiya"
+  },
+  "1127": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1130": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1141": {
+   "poet_id": "ibn-al-khatib",
+   "poet": "Lisan al-Din ibn al-Khatib"
+  },
+  "1142": {
+   "poet_id": "ibn-al-khatib",
+   "poet": "Lisan al-Din ibn al-Khatib"
+  },
+  "1151": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1161": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1170": {
+   "poet_id": "abu-firas",
+   "poet": "Abu Firas al-Hamdani"
+  },
+  "1172": {
+   "poet_id": "abu-firas",
+   "poet": "Abu Firas al-Hamdani"
+  },
+  "1224": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1245": {
+   "poet_id": "majnun-layla",
+   "poet": "Majnun Layla"
+  },
+  "1272": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1276": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1278": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1517": {
+   "poet_id": "tarafa",
+   "poet": "Tarafa ibn al-Abd"
+  },
+  "1538": {
+   "poet_id": "jarir",
+   "poet": "Jarir"
+  },
+  "1555": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1564": {
+   "poet_id": "ibn-al-rumi",
+   "poet": "Ibn al-Rumi"
+  },
+  "1576": {
+   "poet_id": "ibn-al-farid",
+   "poet": "Ibn al-Farid"
+  },
+  "1590": {
+   "poet_id": "ibn-zaydun",
+   "poet": "Ibn Zaydun"
+  },
+  "1591": {
+   "poet_id": "ibn-zaydun",
+   "poet": "Ibn Zaydun"
+  },
+  "1597": {
+   "poet_id": "wallada",
+   "poet": "Wallada bint al-Mustakfi"
+  },
+  "1612": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1624": {
+   "poet_id": "al-rundi",
+   "poet": "Abu al-Baqa al-Rundi"
+  },
+  "1625": {
+   "poet_id": "al-rundi",
+   "poet": "Abu al-Baqa al-Rundi"
+  },
+  "1632": {
+   "poet_id": "abu-al-atahiya",
+   "poet": "Abu al-Atahiya"
+  },
+  "1649": {
+   "poet_id": "jamil-buthayna",
+   "poet": "Jamil Buthaina"
+  },
+  "1656": {
+   "poet_id": "al-busiri",
+   "poet": "Al-Busiri"
+  },
+  "1686": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1687": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "1688": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "1701": {
+   "poet_id": "imru-al-qais",
+   "poet": "Imru' al-Qais"
+  },
+  "1703": {
+   "poet_id": "al-nabigha",
+   "poet": "Al-Nabigha al-Dhubyani"
+  },
+  "1712": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1713": {
+   "poet_id": "al-mutanabbi",
+   "poet": "Al-Mutanabbi"
+  },
+  "1718": {
+   "poet_id": "al-maarri",
+   "poet": "Abu al-Ala al-Ma'arri"
+  },
+  "1719": {
+   "poet_id": "al-maarri",
+   "poet": "Abu al-Ala al-Ma'arri"
+  },
+  "1729": {
+   "poet_id": "al-rundi",
+   "poet": "Abu al-Baqa al-Rundi"
+  },
+  "1730": {
+   "poet_id": "al-rundi",
+   "poet": "Abu al-Baqa al-Rundi"
+  },
+  "1731": {
+   "poet_id": "al-busti",
+   "poet": "Abu al-Fath al-Busti"
+  },
+  "1732": {
+   "poet_id": "al-busti",
+   "poet": "Abu al-Fath al-Busti"
+  },
+  "1733": {
+   "poet_id": "al-busti",
+   "poet": "Abu al-Fath al-Busti"
+  },
+  "1746": {
+   "poet_id": "al-busiri",
+   "poet": "Al-Busiri"
+  },
+  "1747": {
+   "poet_id": "al-busiri",
+   "poet": "Al-Busiri"
+  },
+  "1748": {
+   "poet_id": "al-busiri",
+   "poet": "Al-Busiri"
+  },
+  "1842": {
+   "poet_id": "al-afwah",
+   "poet": "Al-Afwah al-Awdi"
+  },
+  "1887": {
+   "poet_id": "al-harith-ibn-hilliza",
+   "poet": "Al-Harith ibn Hilliza"
+  }
+ }
+}

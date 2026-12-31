@@ -1862,6 +1862,48 @@ def evaluate_post(
     )
 
 
+def prepublish_gate_check(target: str, entry: dict, caption: str, *,
+                         gate_fn=None) -> tuple[bool, str]:
+    """Pre-publish QA gate (scripts/prepublish_gate.py) for the daily verse card
+    and its X cross-post. Returns (ok, human_report). Fails closed on any error.
+
+    Instagram is checked as channel instagram_feed. When X is enabled, the X
+    text (root tweet + reply link) is checked as channel x. A verse already
+    posted on the SAME queue date is left to the existing idempotent skip;
+    the same verse posted on another date is a duplicate and fails.
+    """
+    try:
+        scripts_dir = str(ROOT / "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import prepublish_gate as gate
+
+        poem_id = str(entry.get("poem_id") or "").strip()
+        base = {
+            "format": "daily_verse_card",
+            "verse_ids": [poem_id],
+            "poet": entry.get("poet"),
+            "dedup_ignore_dates": [target],
+        }
+        posts = [dict(base, id=f"{target} instagram_feed {poem_id}",
+                      channel="instagram_feed", caption=caption,
+                      media_url=public_card_url(entry.get("card_path") or ""))]
+        if x_enabled():
+            x_caption = x_text(entry) + "\n" + x_reply_text(entry)
+            posts.append(dict(base, id=f"{target} x {poem_id}", channel="x",
+                              caption=x_caption))
+        reports = []
+        ok = True
+        for post in posts:
+            rep = (gate_fn or gate.evaluate)(post)
+            if not rep.passed:
+                ok = False
+            reports.append(rep.human())
+        return ok, "\n".join(reports)
+    except Exception as exc:  # fail closed
+        return False, f"PREPUBLISH GATE FAIL: gate error {type(exc).__name__}: {exc}"
+
+
 def run(
     *,
     target: str,
@@ -1918,6 +1960,17 @@ def run(
     assert entry is not None
     assert caption is not None
     image_url = public_card_url(entry["card_path"], card_base_url)
+
+    # Pre-publish QA gate: verse integrity (shared Scholar check), caption
+    # rules, dedup, new-format sign-offs. Runs for dry runs too. Fail closed.
+    gate_ok, gate_report = prepublish_gate_check(target, entry, caption)
+    if not gate_ok:
+        print(gate_report, file=sys.stderr)
+        log({"date": target, "status": "miss", "reason": "prepublish_gate_failed",
+             "poet": entry.get("poet"), "poem_id": entry.get("poem_id"),
+             "gate_report": gate_report[:2000],
+             "note": "pre-publish QA gate failed — fail closed, no post"})
+        return 1
 
     # Queue-date selection uses the Dubai clock at start (or POST_DATE).
     # Pinning that target only helps a run that starts before Dubai midnight

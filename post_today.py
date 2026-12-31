@@ -303,7 +303,8 @@ def x_text(entry: dict) -> str:
     """Root-tweet text: Arabic verse + poet, plus the English translation only
     when it fits. Never includes a URL. The poem link belongs in the reply."""
     arabic = (entry.get("arabic") or "").strip()
-    poet = (entry.get("poet") or "").strip()
+    # Arabic-only: prefer the Arabic poet name queued as poet_arabic.
+    poet = (entry.get("poet_arabic") or entry.get("poet") or "").strip()
     english = (entry.get("english") or "").strip()
     attribution = ("— " + poet) if poet else ""
     compact = "\n".join(p for p in (arabic, attribution) if p)
@@ -1692,12 +1693,22 @@ def evaluate_entry(
     return None
 
 
-def leftover_arabic(caption: str, verse: str) -> list[str]:
+# Arabic-only captions (owner decision, 30 Dec 2026): the fixed app CTA and the
+# Arabic poet attribution copied from the queue entry (poet_arabic, taken from
+# content/poems/poets.json nameArabic) are allowed beside the verse.
+ARABIC_CTA = "حمّل تطبيق نور الحكمة"
+
+
+def leftover_arabic(caption: str, verse: str, poet_arabic: str = "") -> list[str]:
     """Arabic tokens in caption that are not the queued verse or safe labels."""
     remainder = normalize_verse(caption)
     verse_norm = normalize_verse(verse)
     if verse_norm:
         remainder = remainder.replace(verse_norm, " ")
+    remainder = remainder.replace(normalize_verse(ARABIC_CTA), " ")
+    poet_norm = normalize_verse(poet_arabic)
+    if poet_norm:
+        remainder = remainder.replace("— " + poet_norm, " ")
     leftover = []
     for token in arabic_tokens(remainder):
         cleaned = token.strip("#").strip()
@@ -1788,7 +1799,7 @@ def evaluate_caption(
                 poem_id=poem_id,
                 note="caption Arabic is not the queued verse — fail closed, no invented lines",
             )
-        extra = leftover_arabic(provided, arabic)
+        extra = leftover_arabic(provided, arabic, str(entry.get("poet_arabic") or ""))
         if extra:
             return None, _miss(
                 target,

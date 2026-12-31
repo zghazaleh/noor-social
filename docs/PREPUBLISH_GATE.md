@@ -28,6 +28,10 @@ Exit 0 = PASS, exit 1 = FAIL. Any error is a FAIL.
 | card_id | story-card number (khabar) |
 | manifest / manifest_path | sign-off manifest for new formats |
 | dedup_ignore_dates | queue dates whose own log rows are ignored (same-day retry) |
+| upload_path | optional; the exact file whose bytes will be uploaded when it differs from media_path. The Design hash is checked against this file |
+| design_signoff_path | optional; Design's design-signoff.json, used when the manifest has no design_render_passed |
+| design_signoff_file | optional; entry file name to pick inside design-signoff.json when it holds several renders |
+| transcode / transcoded / will_transcode / convert_to / reencode | optional; any truthy value fails closed (upload_transcoded) |
 
 ## Checks
 
@@ -77,6 +81,44 @@ Exit 0 = PASS, exit 1 = FAIL. Any error is a FAIL.
 
    Missing manifest, missing field, or a hash that differs from the rendered
    file = FAIL.
+### Design sign-off and the exact upload bytes (agreed contract)
+
+- design_render_passed must carry the SHA-256 of the **exact file that will be
+  uploaded**. The field is design_render_passed.image_sha256 (the gate also
+  accepts sha256 in that object). The gate computes the SHA-256 of the upload
+  file itself and fails closed on a mismatch
+  (design_render_passed_hash_mismatch).
+- The upload file is upload_path when the post gives one, otherwise media_path.
+  A declared media_sha256 without the file is not accepted for this check
+  (upload_file_missing).
+- If the manifest has no design_render_passed, the gate reads Design's
+  design-signoff.json from design_signoff_path (on the post or in the
+  manifest). It uses the entry whose file matches the upload file name (or
+  design_signoff_file), or the only entry if there is one. It requires verdict
+  = PASS (design_verdict_not_pass otherwise), and takes the hash from the
+  entry's sha256. If the entry also has design_render_passed.image_sha256, the
+  two must be equal (design_signoff_inconsistent). When present,
+  check_verses.commit, check_verses.corpus_hash and check_verses.bundle_sha256
+  are recorded in the pass line of the report.
+- The sign-off file path still needs Design's human sign-off: approver and date
+  inside the entry's design_render_passed. The visual QA tool leaves them empty
+  on purpose, so its raw output fails until Design fills them in.
+- Transcoding after sign-off fails closed. If the publisher converts the file
+  (for example PNG to JPEG), the uploaded bytes differ from the signed bytes
+  and the hash check fails. A publisher that converts must either upload the
+  signed file unchanged, or have Design sign off the final converted file and
+  point upload_path at it. A post or manifest that declares transcode,
+  transcoded, will_transcode, convert_to or reencode fails with
+  upload_transcoded.
+- Missing Design sign-off (no design_render_passed in the manifest and no
+  design_signoff_path) fails with design_render_passed_missing.
+
+Fields Design's visual QA tool (PR #25, tools/visual-qa/) writes today in
+renders/design-signoff.json: top level tool, tool_version, signoffs[]; per
+entry file, sha256, verdict, checks[], tool_version, timestamp,
+check_verses.{provider, commit, corpus_hash, bundle_sha256}, and
+design_render_passed.{passed, approver, date, image_sha256}.
+
 5. **Story-card linkage list** (data/qa/gate-policy.json): khabar cards 5, 6, 8
    are rejected; khabar card 1 must cite verses 212 and 214; khabar card 2 must
    cite 226 only.

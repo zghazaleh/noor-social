@@ -1,0 +1,26 @@
+{
+  "tool": "noor-visual-qa",
+  "tool_version": "fixture",
+  "signoffs": [
+    {
+      "file": "placeholder-render-b.png",
+      "sha256": "165d2f057a267d2c4fcb9d0614d9ce922ca39f70e5e64937af552e193ccedf63",
+      "verdict": "FAIL",
+      "checks": [],
+      "tool_version": "fixture",
+      "timestamp": "2027-01-01T00:00:00Z",
+      "check_verses": {
+        "provider": "check-verses-bundle",
+        "commit": "d9d7616c24070790543d627a2bbfb6294a3bc4cb",
+        "corpus_hash": "3a87d92585cadc10406d7c7b4cde115d7185ed419461a98e75027574f437ffb4",
+        "bundle_sha256": "0814d231c8c0f087e82c4981ddef885478c231e400922db460d6f7a537923436"
+      },
+      "design_render_passed": {
+        "passed": false,
+        "approver": "EVAL FIXTURE — not a real sign-off",
+        "date": "2027-01-01",
+        "image_sha256": "165d2f057a267d2c4fcb9d0614d9ce922ca39f70e5e64937af552e193ccedf63"
+      }
+    }
+  ]
+}

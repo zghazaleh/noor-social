@@ -43,6 +43,15 @@ POST.json fields:
   poet           optional poet name
   media_path     rendered image/video (required for new formats)
   media_sha256   optional; must match media_path if both are given
+  upload_path    optional; the exact file whose bytes will be uploaded, if it is
+                 not media_path (e.g. a JPEG made from the rendered PNG). The
+                 Design hash is checked against these final bytes.
+  design_signoff_path  optional; Design's design-signoff.json (tools/visual-qa),
+                 used as the source of design_render_passed when the manifest
+                 lacks that key
+  transcode / transcoded / convert_to / reencode
+                 optional; any truthy value means the publisher changes the
+                 bytes after sign-off, which fails closed
   card_id        story-card number (khabar)
   manifest       optional inline manifest (or manifest_path, or --manifest)
   dedup_ignore_dates  optional queue dates whose own log rows are ignored
@@ -376,7 +385,7 @@ def _evaluate(post, rep: Report, *, manifest, base_dir: Path, verse_checker, led
                 else:
                     manifest = _read_json(mp)
         _signoffs(post, rep, manifest, fmt=fmt, channel=channel, verse_ids=verse_ids,
-                  media_sha=media_sha, ledgers=ledgers)
+                  media_sha=media_sha, ledgers=ledgers, base_dir=base_dir)
     elif fmt:
         rep.ok(f"established format {fmt}")
 
@@ -471,15 +480,139 @@ def _format_posted_before(fmt: str, ledgers: dict) -> bool:
     return False
 
 
-def _signoffs(post, rep: Report, manifest, *, fmt, channel, verse_ids, media_sha, ledgers) -> None:
+_TRANSCODE_FLAGS = ("transcode", "transcoded", "will_transcode", "convert_to", "reencode", "reencoded")
+
+
+def _resolve(p, base_dir: Path) -> Path:
+    path = Path(str(p))
+    return path if path.is_absolute() else base_dir / path
+
+
+def _upload_bytes(post, rep: Report, *, base_dir: Path, manifest) -> tuple[str, Path | None]:
+    """Hash the exact bytes that will be uploaded. Returns (sha256, path).
+
+    upload_path, when given, is the final upload file; otherwise media_path is.
+    A declared hash is never accepted in place of the file itself.
+    """
+    upload_path = post.get("upload_path")
+    media_path = post.get("media_path")
+    chosen = upload_path or media_path
+    label = "upload_path" if upload_path else "media_path"
+    if not chosen:
+        if post.get("media_sha256"):
+            rep.fail("signoff", "upload_file_missing",
+                     "only a declared media_sha256 was given; the Design hash must be checked "
+                     "against the exact file that will be uploaded")
+        return "", None
+    up = _resolve(chosen, base_dir)
+    if not up.is_file():
+        rep.fail("signoff", "upload_file_missing", f"{label} not found: {up}")
+        return "", None
+    upload_sha = sha256_file(up)
+
+    transcode = [k for k in _TRANSCODE_FLAGS
+                 if post.get(k) or (isinstance(manifest, dict) and manifest.get(k))]
+    if transcode:
+        rep.fail("signoff", "upload_transcoded",
+                 f"post declares {', '.join(transcode)}: the bytes change after sign-off; "
+                 "sign off the final upload file instead")
+    # A format change (PNG -> JPEG) is caught by the hash itself: the Design
+    # hash must equal the final upload bytes. If Design signed the final JPEG,
+    # the hashes agree and the post may pass.
+    return upload_sha, up
+
+
+def _design_from_signoff(post, manifest, rep: Report, *, base_dir: Path, upload_path: Path | None):
+    """Build a design_render_passed object from Design's design-signoff.json.
+
+    Returns the object, or None after recording a failure.
+    """
+    sp = post.get("design_signoff_path") or (manifest.get("design_signoff_path")
+                                             if isinstance(manifest, dict) else None)
+    if not sp:
+        rep.fail("signoff", "design_render_passed_missing",
+                 "design_render_passed: missing from the manifest and no design_signoff_path given")
+        return None
+    path = _resolve(sp, base_dir)
+    if not path.is_file():
+        rep.fail("signoff", "design_signoff_unreadable", f"design_signoff_path not found: {path}")
+        return None
+    try:
+        data = _read_json(path)
+    except Exception as exc:
+        rep.fail("signoff", "design_signoff_unreadable", f"{path}: {type(exc).__name__}: {exc}")
+        return None
+    entries = data.get("signoffs") if isinstance(data, dict) else data
+    if isinstance(data, dict) and entries is None and "sha256" in data:
+        entries = [data]
+    if not isinstance(entries, list) or not entries:
+        rep.fail("signoff", "design_signoff_unreadable", f"{path}: no signoffs[] entries")
+        return None
+    entries = [e for e in entries if isinstance(e, dict)]
+
+    want = post.get("design_signoff_file") or (manifest.get("design_signoff_file")
+                                               if isinstance(manifest, dict) else None)
+    names = set()
+    if want:
+        names.add(Path(str(want)).name)
+    elif upload_path is not None:
+        names.add(upload_path.name)
+        if post.get("media_path"):
+            names.add(Path(str(post["media_path"])).name)
+    matches = [e for e in entries if Path(str(e.get("file") or "")).name in names] if names else []
+    if not matches and not want and len(entries) == 1:
+        matches = entries
+    if len(matches) != 1:
+        rep.fail("signoff", "design_signoff_no_entry",
+                 f"{path}: expected exactly one sign-off entry for "
+                 f"{', '.join(sorted(names)) or 'the upload file'}, found {len(matches)}")
+        return None
+    e = matches[0]
+
+    verdict = str(e.get("verdict") or "").strip().upper()
+    if verdict != "PASS":
+        rep.fail("signoff", "design_verdict_not_pass",
+                 f"design-signoff.json verdict for {e.get('file')!r} is {e.get('verdict')!r}, not PASS")
+        return None
+    sha = str(e.get("sha256") or "").strip().lower()
+    nested = e.get("design_render_passed") if isinstance(e.get("design_render_passed"), dict) else {}
+    nested_sha = str(nested.get("image_sha256") or "").strip().lower()
+    if nested_sha and sha and nested_sha != sha:
+        rep.fail("signoff", "design_signoff_inconsistent",
+                 f"design-signoff.json sha256 {sha[:12]}… differs from its "
+                 f"design_render_passed.image_sha256 {nested_sha[:12]}…")
+        return None
+    sha = sha or nested_sha
+    if nested and nested.get("passed") is not True:
+        rep.fail("signoff", "design_verdict_not_pass",
+                 "design-signoff.json design_render_passed.passed is not true")
+        return None
+    cv = e.get("check_verses") if isinstance(e.get("check_verses"), dict) else {}
+    return {
+        "passed": True,
+        "approver": nested.get("approver", ""),
+        "date": nested.get("date", ""),
+        "image_sha256": sha,
+        "_source": "design-signoff.json",
+        "_bundle_commit": cv.get("commit"),
+        "_corpus_hash": cv.get("corpus_hash"),
+        "_bundle_sha256": cv.get("bundle_sha256"),
+    }
+
+
+def _signoffs(post, rep: Report, manifest, *, fmt, channel, verse_ids, media_sha, ledgers, base_dir: Path | None = None) -> None:
     if not isinstance(manifest, dict) or not manifest:
         rep.fail("signoff", "manifest_missing",
                  f"format {fmt!r} is not an established daily verse card/reel; "
                  "a sign-off manifest is required")
         return
-    if not media_sha:
+    base_dir = base_dir or ROOT
+    # Design signs off the exact bytes that will be uploaded.
+    upload_sha, upload_file = _upload_bytes(post, rep, base_dir=base_dir, manifest=manifest)
+    if not upload_sha and not media_sha:
         rep.fail("signoff", "media_hash_unavailable",
-                 "new-format posts must provide media_path so the rendered image hash can be checked")
+                 "new-format posts must provide media_path (or upload_path) so the uploaded "
+                 "file hash can be checked")
     checks = [
         ("scholar_linkage_approved", False,
          "Scholar must confirm the story quotes or speaks directly to these exact verses"),
@@ -487,11 +620,29 @@ def _signoffs(post, rep: Report, manifest, *, fmt, channel, verse_ids, media_sha
         ("chief_of_staff_final_check", True, "Chief of Staff must check the finished card"),
     ]
     for key, need_hash, why in checks:
-        ok, problem, sha = _signoff_ok(manifest.get(key), need_hash=need_hash)
+        obj = manifest.get(key)
+        from_signoff = False
+        if key == "design_render_passed" and obj is None:
+            obj = _design_from_signoff(post, manifest, rep, base_dir=base_dir,
+                                       upload_path=upload_file)
+            if obj is None:
+                continue
+            from_signoff = True
+        ok, problem, sha = _signoff_ok(obj, need_hash=need_hash)
         if not ok:
             rep.fail("signoff", f"{key}_missing", f"{key}: {problem}. {why}")
             continue
-        if need_hash and media_sha and sha != media_sha:
+        if key == "design_render_passed":
+            if not upload_sha:
+                rep.fail("signoff", "design_render_passed_hash_mismatch",
+                         "cannot hash the exact upload file; design_render_passed cannot be verified")
+                continue
+            if sha != upload_sha:
+                rep.fail("signoff", "design_render_passed_hash_mismatch",
+                         f"design_render_passed signed {sha[:12]}… but the file that will be "
+                         f"uploaded ({upload_file}) is {upload_sha[:12]}…")
+                continue
+        elif need_hash and media_sha and sha != media_sha:
             rep.fail("signoff", f"{key}_hash_mismatch",
                      f"{key} signed image {sha[:12]}… but the rendered file is {media_sha[:12]}…")
             continue
@@ -501,6 +652,13 @@ def _signoffs(post, rep: Report, manifest, *, fmt, channel, verse_ids, media_sha
                 rep.fail("signoff", "scholar_linkage_verse_mismatch",
                          "scholar_linkage_approved must list verse_ids equal to the post's verses")
                 continue
+        if key == "design_render_passed" and from_signoff:
+            extra = [f"{n}={obj[k]}" for n, k in (("bundle_commit", "_bundle_commit"),
+                                                  ("corpus_hash", "_corpus_hash"),
+                                                  ("bundle_sha256", "_bundle_sha256")) if obj.get(k)]
+            rep.ok("design_render_passed (from design-signoff.json, verdict PASS"
+                   + ("; " + ", ".join(extra) if extra else "") + ")")
+            continue
         rep.ok(key)
 
     first = manifest.get("first_post_of_format")

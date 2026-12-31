@@ -7,6 +7,7 @@ is not installed yet, so the eval cases mock the adapter. Adapter behaviour
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -109,6 +110,90 @@ class HeldVerseTests(unittest.TestCase):
         rep = gate.evaluate(post, base_dir=FIX, verse_checker=FakeVerseCheck())
         self.assertFalse(rep.passed)
         self.assertIn("pending_correction", {f["reason"] for f in rep.failures})
+
+
+class DesignUploadHashTests(unittest.TestCase):
+    """Design sign-off is bound to the exact bytes that will be uploaded.
+
+    Fixtures are placeholders, not Design renders; sign-offs are eval fixtures only.
+    """
+
+    GOOD = FIX / "good-khabar-1-redo-signed.json"
+    SIGNED = FIX / "manifest-khabar-1-redo-signed.json"
+    NO_DESIGN = FIX / "manifest-khabar-1-no-design.json"
+
+    def run_gate(self, post_extra=None, manifest=None):
+        post = json.loads(self.GOOD.read_text(encoding="utf-8"))
+        post.update(post_extra or {})
+        rep = gate.evaluate(post, manifest=manifest, base_dir=FIX, verse_checker=FakeVerseCheck())
+        return rep.passed, {f["reason"] for f in rep.failures}, rep
+
+    def manifest(self, path):
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def test_manifest_matching_hash_passes(self):
+        passed, reasons, _ = self.run_gate(manifest=self.manifest(self.SIGNED))
+        self.assertTrue(passed, reasons)
+
+    def test_manifest_reencoded_file_fails(self):
+        passed, reasons, _ = self.run_gate({"media_path": "placeholder-render-b-reencoded.png"},
+                                           manifest=self.manifest(self.SIGNED))
+        self.assertFalse(passed)
+        self.assertIn("design_render_passed_hash_mismatch", reasons)
+
+    def test_manifest_missing_design_signoff_fails(self):
+        passed, reasons, _ = self.run_gate(manifest=self.manifest(self.NO_DESIGN))
+        self.assertFalse(passed)
+        self.assertIn("design_render_passed_missing", reasons)
+
+    def test_signoff_file_matching_hash_passes_and_records_bundle(self):
+        passed, reasons, rep = self.run_gate({"design_signoff_path": "design-signoff-pass.json"},
+                                             manifest=self.manifest(self.NO_DESIGN))
+        self.assertTrue(passed, reasons)
+        joined = " ".join(rep.checks)
+        self.assertIn("design-signoff.json", joined)
+        self.assertIn("bundle_commit=d9d7616c24070790543d627a2bbfb6294a3bc4cb", joined)
+        self.assertIn("corpus_hash=3a87d92585cadc10406d7c7b4cde115d7185ed419461a98e75027574f437ffb4", joined)
+
+    def test_signoff_file_reencoded_file_fails(self):
+        passed, reasons, _ = self.run_gate({"design_signoff_path": "design-signoff-pass.json",
+                                            "media_path": "placeholder-render-b-reencoded.png"},
+                                           manifest=self.manifest(self.NO_DESIGN))
+        self.assertFalse(passed)
+        self.assertIn("design_render_passed_hash_mismatch", reasons)
+
+    def test_signoff_file_failed_verdict_fails(self):
+        passed, reasons, _ = self.run_gate({"design_signoff_path": "design-signoff-fail.json"},
+                                           manifest=self.manifest(self.NO_DESIGN))
+        self.assertFalse(passed)
+        self.assertIn("design_verdict_not_pass", reasons)
+
+    def test_signoff_file_missing_fails(self):
+        passed, reasons, _ = self.run_gate({"design_signoff_path": "does-not-exist.json"},
+                                           manifest=self.manifest(self.NO_DESIGN))
+        self.assertFalse(passed)
+        self.assertIn("design_signoff_unreadable", reasons)
+
+    def test_png_to_jpeg_upload_fails(self):
+        # Signed PNG, but the publisher uploads a JPEG converted from it.
+        passed, reasons, _ = self.run_gate({"upload_path": "placeholder-render-b-upload.jpg"},
+                                           manifest=self.manifest(self.SIGNED))
+        self.assertFalse(passed)
+        self.assertTrue({"upload_transcoded", "design_render_passed_hash_mismatch"} & reasons, reasons)
+
+    def test_declared_transcode_fails(self):
+        passed, reasons, _ = self.run_gate({"transcode": "png->jpeg"}, manifest=self.manifest(self.SIGNED))
+        self.assertFalse(passed)
+        self.assertIn("upload_transcoded", reasons)
+
+    def test_declared_hash_without_file_fails(self):
+        post = json.loads(self.GOOD.read_text(encoding="utf-8"))
+        post.pop("media_path")
+        post["media_sha256"] = hashlib.sha256((FIX / "placeholder-render-b.png").read_bytes()).hexdigest()
+        rep = gate.evaluate(post, manifest=self.manifest(self.SIGNED), base_dir=FIX,
+                            verse_checker=FakeVerseCheck())
+        self.assertFalse(rep.passed)
+        self.assertIn("upload_file_missing", {f["reason"] for f in rep.failures})
 
 
 class AdapterTests(unittest.TestCase):

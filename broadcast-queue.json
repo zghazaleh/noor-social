@@ -306,6 +306,7 @@
     },
     {
       "scheduled_for": "2027-01-02",
+      "disabled": true,
       "day_of_run": 13,
       "poem_id": "731",
       "poet": "Ibn Zaydun",
@@ -331,6 +332,7 @@
     },
     {
       "scheduled_for": "2027-01-03",
+      "disabled": true,
       "day_of_run": 14,
       "poem_id": "341",
       "poet": "Ka'b ibn Zuhayr",
@@ -356,6 +358,7 @@
     },
     {
       "scheduled_for": "2027-01-04",
+      "disabled": true,
       "day_of_run": 15,
       "poem_id": "176",
       "poet": "Tarafa ibn al-Abd",

@@ -123,8 +123,10 @@ class LayoutTests(unittest.TestCase):
         self.assertIn(">وَقَدْ رَابَنِي قَوْلُهَا يَا هَنَاهُ</text>", s124)
         self.assertIn(">وَيْحَكَ أَلْحَقْتَ شَرًّا بِشَرٍّ</text>", s124)
         s612 = self.svg("612")
-        self.assertIn(">وَشَبِيهٌ صَوْتُ النَّعِيِّ إِذَا قِيسَ</text>", s612)
-        self.assertIn(">بِصَوْتِ البَشِيرِ فِي كُلِّ نَادِ</text>", s612)
+        # Scholar correction: khafif verse, break inside قيس with a tatweel on both sides.
+        self.assertIn(">وَشَبِيهٌ صَوْتُ النَّعِيِّ إِذَا قِيـ</text>", s612)
+        self.assertIn(">ـسَ بِصَوْتِ البَشِيرِ فِي كُلِّ نَادِ</text>", s612)
+        self.assertNotIn(">وَشَبِيهٌ صَوْتُ النَّعِيِّ إِذَا قِيسَ</text>", s612)
         s616 = self.svg("616")
         self.assertIn(">وَقَبِيحٌ بِنَا وَإِنْ قَدُمَ العَهْـ</text>", s616)
         self.assertIn(">ـدُ هَوَانُ الآبَاءِ وَالأَجْدَادِ</text>", s616)

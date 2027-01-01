@@ -1,13 +1,13 @@
 {
- "note": "Display-only hemistich splits from Noor Literary Scholar. Applied at render time only; stored verse text is unchanged. 616 breaks mid-word inside العهد with a tatweel on both sides.",
+ "note": "Display-only hemistich splits from Noor Literary Scholar. Applied at render time only; stored verse text is unchanged. 612 breaks mid-word inside قيس and 616 breaks mid-word inside العهد, each with a tatweel on both sides and no space between the halves.",
  "splits": {
   "124": [
    "وَقَدْ رَابَنِي قَوْلُهَا يَا هَنَاهُ",
    "وَيْحَكَ أَلْحَقْتَ شَرًّا بِشَرٍّ"
   ],
   "612": [
-   "وَشَبِيهٌ صَوْتُ النَّعِيِّ إِذَا قِيسَ",
-   "بِصَوْتِ البَشِيرِ فِي كُلِّ نَادِ"
+   "وَشَبِيهٌ صَوْتُ النَّعِيِّ إِذَا قِيـ",
+   "ـسَ بِصَوْتِ البَشِيرِ فِي كُلِّ نَادِ"
   ],
   "616": [
    "وَقَبِيحٌ بِنَا وَإِنْ قَدُمَ العَهْـ",

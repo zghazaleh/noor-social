@@ -4,3 +4,4 @@ __pycache__/
 
 .noor_x_refresh_token*
 x_refresh_token*
+cards/node_modules/

@@ -1,0 +1,78 @@
+diff --git a/.github/workflows/daily-post.yml b/.github/workflows/daily-post.yml
+index 126b7d7..7645aa6 100644
+--- a/.github/workflows/daily-post.yml
++++ b/.github/workflows/daily-post.yml
+@@ -15,7 +15,18 @@ name: Daily Instagram Post
+ on:
+   # Hold lifted by Zaid on 2026-12-22. 15:30 UTC == 19:30 Asia/Dubai.
+   schedule:
++    # Early triggers: start before the slot and wait inside the job until
++    # 15:30 UTC, so a late GitHub start still posts close to 19:30 GST.
++    - cron: "0 14 * * *"    # 18:00 GST
++    - cron: "30 14 * * *"   # 18:30 GST
++    # The slot itself: 15:30 UTC == 19:30 Asia/Dubai.
+     - cron: "30 15 * * *"
++    # Fallbacks: catch a dropped or very late run. Each one resolves the
++    # slot date with scripts/resolve_slot.py and relies on the PR #19 skip
++    # when that date is already in post-log.jsonl.
++    - cron: "0 16 * * *"    # 20:00 GST
++    - cron: "0 17 * * *"    # 21:00 GST
++    - cron: "0 19 * * *"    # 23:00 GST
+   workflow_dispatch:
+     inputs:
+       dry_run:
+@@ -56,6 +67,45 @@ jobs:
+             echo "Do not Enable the Daily Instagram Post schedule until CoS mints both secrets."
+             exit 1
+           fi
++      # Scheduled runs only. Pins POST_DATE to the GST date of the intended
++      # 19:30 GST slot, using the cron that fired, so a run delayed past
++      # midnight GST does not post the next day's verse. Manual
++      # workflow_dispatch keeps its post_date input (or the Dubai date).
++      - name: Resolve intended 7:30 PM GST slot
++        id: slot
++        if: github.event_name == 'schedule'
++        env:
++          SCHEDULE_CRON: ${{ github.event.schedule }}
++        run: python scripts/resolve_slot.py --cron "$SCHEDULE_CRON"
++      - name: Wait until 7:30 PM GST (early triggers only)
++        if: github.event_name == 'schedule'
++        env:
++          WAIT_SECONDS: ${{ steps.slot.outputs.wait_seconds }}
++        run: |
++          case "${WAIT_SECONDS}" in
++            ''|*[!0-9]*) echo "::error::wait_seconds is missing or not a number. No post."; exit 1 ;;
++          esac
++          if [ "${WAIT_SECONDS}" -gt 10800 ]; then
++            echo "::error::wait_seconds ${WAIT_SECONDS} is over 3 hours. No post."
++            exit 1
++          fi
++          if [ "${WAIT_SECONDS}" -gt 0 ]; then
++            echo "Waiting ${WAIT_SECONDS}s until 15:30 UTC (19:30 Asia/Dubai)."
++            sleep "${WAIT_SECONDS}"
++          fi
++      # Re-read post-log.jsonl as committed on main right before posting,
++      # after any wait. Fail closed if main cannot be read.
++      - name: Refresh post-log from latest main
++        run: |
++          if ! git fetch origin main; then
++            echo "::error::Could not fetch origin/main to re-check post-log.jsonl. No post."
++            exit 1
++          fi
++          if ! git checkout origin/main -- post-log.jsonl; then
++            echo "::error::Could not read post-log.jsonl from origin/main. No post."
++            exit 1
++          fi
++          git reset -q -- post-log.jsonl
+       - name: Post today's verse
+         id: post
+         env:
+@@ -73,7 +123,7 @@ jobs:
+           # run after refresh and strictly before any X post. Not exposed as GH_TOKEN.
+           X_GH_SECRETS_PAT: ${{ secrets.GH_SECRETS_PAT }}
+           DRY_RUN: ${{ github.event.inputs.dry_run }}
+-          POST_DATE: ${{ github.event.inputs.post_date }}
++          POST_DATE: ${{ github.event_name == 'schedule' && steps.slot.outputs.post_date || github.event.inputs.post_date }}
+         run: python post_today.py
+       # Defense in depth only: post_today.py saves any rotated X refresh token to
+       # the X_REFRESH_TOKEN secret itself (before posting to X) and scrubs the temp

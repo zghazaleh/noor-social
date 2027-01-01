@@ -30,3 +30,28 @@ jobs:
         env:
           CARD_BASE_URL: https://nooralhikmah.com/
         run: python3 preflight.py --days 14 --skip-live
+
+  # Separate from the existing contract job. This job sets no secret env and
+  # does not run the live check. persist-credentials: false stops
+  # checkout from writing the job GITHUB_TOKEN into local git config.
+  # Residual limits: GitHub still injects GITHUB_TOKEN into the runner
+  # environment; this job uses the runner's preinstalled python3 and does
+  # not pin or download an interpreter; the suite blocks sockets only
+  # inside the unittest process and in children it starts with the same
+  # Python patches. That is not OS-level network isolation.
+  offline-x-auth-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require runner python3
+        run: |
+          if ! command -v python3 >/dev/null 2>&1; then
+            echo "python3 unavailable"
+            exit 1
+          fi
+          python3 --version
+          python3 -c 'import sys; v = sys.version_info; print("%d.%d.%d" % (v.major, v.minor, v.micro)); raise SystemExit(0 if v >= (3, 12) else 1)'
+      - name: Offline X auth-check suite
+        run: python3 -m unittest test_x_auth_check.py -v

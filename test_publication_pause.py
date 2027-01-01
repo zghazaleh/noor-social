@@ -43,8 +43,11 @@ class PublicationPauseTests(unittest.TestCase):
         self.assertNotRegex(text, r"(?m)^    if: \$\{\{ false \}\}\s*$")
 
     def test_queue_is_the_resumed_83_day_batch(self):
-        queue = json.loads((ROOT / "broadcast-queue.json").read_text())["queue"]
-        self.assertEqual(len(queue), 83)
+        data = json.loads((ROOT / "broadcast-queue.json").read_text())
+        # Verse 10 (2027-01-31) moved to held_pending_scholar_review; 82 active rows.
+        self.assertEqual(len(data["queue"]), 82)
+        self.assertEqual(
+            len(data["queue"]) + len(data.get("held_pending_scholar_review", [])), 83)
 
     def test_x_stays_default_off(self):
         text = intended_daily_workflow()

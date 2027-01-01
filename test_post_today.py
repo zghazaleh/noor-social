@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import os
 import sys
 import tempfile
@@ -698,7 +699,9 @@ class CrossPostTests(unittest.TestCase):
 
     def test_x_text_never_invents_arabic(self):
         for e in QUEUE["queue"]:
-            self.assertEqual(pt.leftover_arabic(pt.x_text(e), e["arabic"]), [], e["poem_id"])
+            self.assertEqual(
+                pt.leftover_arabic(pt.x_text(e), e["arabic"], e.get("poet_arabic") or ""),
+                [], e["poem_id"])
 
     def test_oauth1_signature_matches_rfc_example(self):
         # Twitter docs "Creating a signature" worked example (POST statuses/update, with body params)
@@ -1163,6 +1166,10 @@ class _Rev2Base(unittest.TestCase):
 
 
 class Rev2DisabledMatchesMainTests(_Rev2Base):
+    # 2026-12-21 is still unposted and its caption was rewritten Arabic-only
+    # (owner decision, 30 Dec 2026). The pre-change publisher 99b0d52 rejects the
+    # Arabic attribution, so compare on a posted date whose caption is unchanged.
+
     def _compare_with_main(self, env):
         import importlib.util
         src = subprocess.run(["git", "show", "99b0d52:post_today.py"], capture_output=True, text=True,
@@ -1179,6 +1186,10 @@ class Rev2DisabledMatchesMainTests(_Rev2Base):
         main_pt = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(main_pt)
         results = []
+        # 2026-12-21 is still unposted and its caption was rewritten Arabic-only
+        # (owner decision, 30 Dec 2026). The pre-change publisher 99b0d52 rejects
+        # the Arabic attribution, so compare on a posted date whose caption is unchanged.
+        target = "2026-12-26"
         for mod in (main_pt, pt):
             lp = Path(tempfile.mkdtemp()) / "log.jsonl"
             lp.write_text("", encoding="utf-8")
@@ -1192,12 +1203,12 @@ class Rev2DisabledMatchesMainTests(_Rev2Base):
                 return 200, {"id": "SYNTH_IG_MEDIA"}
 
             def wrapped(**kw):
-                kw.update(head_fn=ok_head, fetch_fn=live_ok(_entry_for(TARGET)["arabic"]), publish_fn=ig)
+                kw.update(head_fn=ok_head, fetch_fn=live_ok(_entry_for(target)["arabic"]), publish_fn=ig)
                 return real_run(**kw)
             clear = {k: "" for k in ("X_ENABLED", "X_CLIENT_ID", "X_CLIENT_SECRET", "X_REFRESH_TOKEN",
                                      "X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_TOKEN_SECRET",
                                      "FB_PAGE_ID", "FB_ACCESS_TOKEN", "GITHUB_ACTIONS")}
-            full = {"DRY_RUN": "false", "POST_DATE": TARGET, "CARD_BASE_URL": BASE,
+            full = {"DRY_RUN": "false", "POST_DATE": target, "CARD_BASE_URL": BASE,
                     "IG_ACCESS_TOKEN": "SYNTH_IG_TOKEN", "IG_USER_ID": "SYNTH_IG_ID",
                     "SKIP_LIVE_CAPTION": "true", **env}
             buf = io.StringIO()
@@ -1998,8 +2009,12 @@ class CutoverHardeningTests(_Rev2Base):
     OAuth 2.0-only pre-post persistence, launch-20 dedup, no Facebook env."""
 
     def test_root_text_has_no_url_for_every_queue_row(self):
-        queue = json.loads((ROOT / "broadcast-queue.json").read_text())["queue"]
-        self.assertEqual(len(queue), 83)
+        data = json.loads((ROOT / "broadcast-queue.json").read_text())
+        queue = data["queue"]
+        # Verse 10 (2027-01-31) moved to held_pending_scholar_review; 82 active rows.
+        self.assertEqual(len(queue), 82)
+        self.assertEqual(
+            len(queue) + len(data.get("held_pending_scholar_review", [])), 83)
         for entry in queue:
             text = pt.x_text(entry)
             self.assertFalse(pt.x_root_has_url(text), entry["poem_id"])
@@ -2475,6 +2490,76 @@ class InstagramQueueDateIdempotencyTests(unittest.TestCase):
         self.assertEqual(code2, 0)
         self.assertEqual(calls2["n"], 0)
 
+
+
+class ArabicOnlyQueuedCaptionTests(unittest.TestCase):
+    """Owner decision, 30 Dec 2026: remaining scheduled posts are Arabic only."""
+
+    URL = re.compile(r"https?://\S+")
+    HANDLE = re.compile(r"@[A-Za-z0-9_.]+")
+    LATIN = re.compile(r"[A-Za-z]")
+    CAPTION_FIELDS = ("instagram_caption", "twitter_caption", "whatsapp_caption")
+
+    @staticmethod
+    def posted_dates() -> set[str]:
+        dates = set()
+        for line in (ROOT / "post-log.jsonl").read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rec = json.loads(line)
+                if rec.get("status") == "posted":
+                    dates.add(rec["date"])
+        return dates
+
+    def unposted(self) -> list[dict]:
+        posted = self.posted_dates()
+        return [e for e in QUEUE["queue"] if e["scheduled_for"] not in posted]
+
+    def latin_outside_urls_and_handles(self, text: str) -> str:
+        stripped = self.HANDLE.sub(" ", self.URL.sub(" ", text or ""))
+        return " ".join(w for w in stripped.split() if self.LATIN.search(w))
+
+    def test_every_unposted_caption_is_arabic_only(self):
+        rows = self.unposted()
+        self.assertTrue(rows)
+        for e in rows:
+            for field in self.CAPTION_FIELDS:
+                latin = self.latin_outside_urls_and_handles(e.get(field) or "")
+                self.assertEqual(latin, "", f"{e['scheduled_for']} {field}: {latin}")
+            self.assertFalse((e.get("english") or "").strip(), e["scheduled_for"])
+
+    def test_every_unposted_instagram_caption_passes_the_caption_gate(self):
+        for e in self.unposted():
+            caption, miss = pt.evaluate_caption(
+                e["scheduled_for"], e, skip_live=True)
+            self.assertIsNone(miss, f"{e['scheduled_for']}: {miss}")
+            self.assertEqual(caption, e["instagram_caption"].strip())
+            self.assertIn(e["arabic"], caption)
+            if e.get("poet_arabic"):
+                self.assertIn("— " + e["poet_arabic"], caption)
+
+    def test_unposted_x_text_uses_arabic_poet_name(self):
+        for e in self.unposted():
+            text = pt.x_text(e)
+            self.assertEqual(self.latin_outside_urls_and_handles(text), "", e["scheduled_for"])
+
+    def test_unposted_captions_have_no_banned_claims(self):
+        banned = re.compile(
+            r"1[,،]?\s?[8٨]00\s*\+|\b333\b|\bmodern\b|حديث|full\s+(qasida|poem)|"
+            r"القصيدة\s+كاملة|\biOS\b|Genre:|Read the full",
+            re.I,
+        )
+        for e in self.unposted():
+            for field in self.CAPTION_FIELDS:
+                text = self.URL.sub(" ", e.get(field) or "")
+                self.assertIsNone(banned.search(text), f"{e['scheduled_for']} {field}")
+
+    def test_no_held_poet_or_verse_202_left_unposted(self):
+        held = re.compile(
+            r"darwish|shawqi|shabi|tathriyya|qabbani|درويش|شوقي|الشابي|الطثرية|قباني", re.I)
+        scholar_hold = {"10", "202", "206", "221", "612", "616", "987", "995", "1730"}
+        for e in self.unposted():
+            self.assertNotIn(str(e["poem_id"]), scholar_hold, e["scheduled_for"])
+            self.assertIsNone(held.search(e.get("poet") or ""), e["scheduled_for"])
 
 if __name__ == "__main__":
     unittest.main()
